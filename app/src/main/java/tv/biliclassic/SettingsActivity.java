@@ -134,6 +134,7 @@ public class SettingsActivity extends BaseActivity {
     private TextView playStreamFormatText;
     private LinearLayout dashCodecItem;
     private TextView dashCodecText;
+    private TextView videoCdnText;
     private LinearLayout nfcTransportItem;
     private TextView nfcTransportText;
     private LinearLayout convertFormatItem;
@@ -710,6 +711,18 @@ public class SettingsActivity extends BaseActivity {
                 @Override
                 public void onClick(View v) {
                     showPlayStreamFormatDialog();
+                }
+            });
+        }
+
+        LinearLayout videoCdnItem = (LinearLayout) findViewById(R.id.video_cdn_item);
+        videoCdnText = (TextView) findViewById(R.id.video_cdn_text);
+        if (videoCdnItem != null) {
+            updateVideoCdnDisplay();
+            videoCdnItem.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showVideoCdnDialog();
                 }
             });
         }
@@ -1668,6 +1681,54 @@ public class SettingsActivity extends BaseActivity {
 
     public static int getDashCodec() {
         return SharedPreferencesUtil.getInt(KEY_DASH_CODEC, 0);
+    }
+
+    // 视频 CDN 节点：空=自动（用接口下发地址），否则把地址换到该 UPOS 镜像
+    private static final String[] VIDEO_CDN_LABELS = {
+            "自动", "阿里 ali", "腾讯 cos", "华为 hw", "08c"};
+    private static final String[] VIDEO_CDN_HOSTS = {
+            "",
+            "upos-sz-mirrorali.bilivideo.com",
+            "upos-sz-mirrorcos.bilivideo.com",
+            "upos-sz-mirrorhw.bilivideo.com",
+            "upos-sz-mirror08c.bilivideo.com"};
+
+    public static String getVideoCdnHost() {
+        String host = SharedPreferencesUtil.getString(
+                SharedPreferencesUtil.VIDEO_CDN_HOST, "");
+        return host == null ? "" : host;
+    }
+
+    private void updateVideoCdnDisplay() {
+        if (videoCdnText == null) return;
+        String host = getVideoCdnHost();
+        String label = VIDEO_CDN_LABELS[0];
+        for (int i = 0; i < VIDEO_CDN_HOSTS.length; i++) {
+            if (VIDEO_CDN_HOSTS[i].equals(host)) label = VIDEO_CDN_LABELS[i];
+        }
+        videoCdnText.setText(label);
+    }
+
+    private void showVideoCdnDialog() {
+        String host = getVideoCdnHost();
+        int checked = 0;
+        for (int i = 0; i < VIDEO_CDN_HOSTS.length; i++) {
+            if (VIDEO_CDN_HOSTS[i].equals(host)) checked = i;
+        }
+        new AlertDialog.Builder(tv.biliclassic.util.SdkHelper.dialogContext(DialogUtil.wrap(this)))
+                .setTitle("视频 CDN 节点")
+                .setSingleChoiceItems(VIDEO_CDN_LABELS, checked,
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) {
+                                SharedPreferencesUtil.putString(
+                                        SharedPreferencesUtil.VIDEO_CDN_HOST,
+                                        VIDEO_CDN_HOSTS[which]);
+                                updateVideoCdnDisplay();
+                                dialog.dismiss();
+                            }
+                        })
+                .setNegativeButton(getString(R.string.videodetail_cancel), null)
+                .show();
     }
 
     public static int getNfcTransportMode() {
