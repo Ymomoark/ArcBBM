@@ -131,6 +131,29 @@
                     android:button="@drawable/ic_btn_player_options_switch"/>
             </LinearLayout>
             <LinearLayout
+                android:id="@+id/player_options_comment_swipe_side_row"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="16dp"
+                android:paddingTop="8dp"
+                android:paddingRight="16dp"
+                android:paddingBottom="8dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="评论滑出方向"
+                    android:layout_weight="1"
+                    style="@style/PlayerOptionsPannelItemText"/>
+                <TextView
+                    android:id="@+id/player_options_comment_swipe_side_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="右侧滑出"
+                    style="@style/PlayerOptionsPannelItemText"/>
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/player_options_background_restore_row"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
