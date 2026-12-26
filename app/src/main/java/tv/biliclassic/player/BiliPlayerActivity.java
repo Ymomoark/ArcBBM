@@ -2413,6 +2413,7 @@ public class BiliPlayerActivity extends Activity implements
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
             lp.gravity = commentSwipeFromLeft ? Gravity.LEFT : Gravity.RIGHT;
             panel.setLayoutParams(lp);
+            tv.biliclassic.player.danmaku.DanmakuManager.applyPanelWidth(panel);
             android.view.animation.Animation anim = android.view.animation.AnimationUtils.loadAnimation(this,
                     commentSwipeFromLeft ? R.anim.options_pannel_in_left
                             : R.anim.options_pannel_in);
@@ -4582,6 +4583,7 @@ mDashTsSeekThread = null;
         LayoutInflater inflater = LayoutInflater.from(this);
         final View panel = inflater.inflate(R.layout.bili_app_player_options_pannel, null);
         tv.biliclassic.player.danmaku.DanmakuManager.applyRightNavBarPadding(panel);
+        tv.biliclassic.player.danmaku.DanmakuManager.applyPanelWidth(panel);
 
         // 用 FrameLayout 包裹并右对齐，满宽 PopupWindow 时安全区挤压左侧空白区域
         android.widget.FrameLayout wrapper = new android.widget.FrameLayout(this);
