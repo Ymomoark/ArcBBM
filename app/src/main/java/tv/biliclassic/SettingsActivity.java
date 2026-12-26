@@ -727,6 +727,27 @@ public class SettingsActivity extends BaseActivity {
             });
         }
 
+        LinearLayout hdTrialItem = (LinearLayout) findViewById(R.id.hd_trial_item);
+        final TextView hdTrialText = (TextView) findViewById(R.id.hd_trial_text);
+        if (hdTrialItem != null
+                && tv.biliclassic.api.HdTrialApi.isUnlocked()
+                && tv.biliclassic.util.SdkHelper.getSdkInt() >= 21) {
+            hdTrialItem.setVisibility(View.VISIBLE);
+            if (hdTrialText != null) {
+                hdTrialText.setText(tv.biliclassic.api.HdTrialApi.isEnabled() ? "开" : "关");
+            }
+            hdTrialItem.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean on = !SharedPreferencesUtil.getBoolean(
+                            tv.biliclassic.api.HdTrialApi.KEY_ENABLED, false);
+                    SharedPreferencesUtil.putBoolean(
+                            tv.biliclassic.api.HdTrialApi.KEY_ENABLED, on);
+                    if (hdTrialText != null) hdTrialText.setText(on ? "开" : "关");
+                }
+            });
+        }
+
         dashCodecItem = (LinearLayout) findViewById(R.id.dash_codec_item);
         dashCodecText = (TextView) findViewById(R.id.dash_codec_text);
         if (dashCodecItem != null) {
