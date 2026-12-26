@@ -396,7 +396,7 @@
         <!-- FileProvider -->
         <provider
             android:name=".util.FileProviderCompat"
-            android:authorities="tv.biliclassic.fileprovider"
+            android:authorities="io.github.ymomoark.arcbbm.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

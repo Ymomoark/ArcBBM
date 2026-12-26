@@ -19,7 +19,6 @@ import tv.biliclassic.R;
 
 public class FileProviderCompat extends ContentProvider {
 
-    private static final String AUTHORITY = "tv.biliclassic.fileprovider";
     private static HashMap<String, File> sRoots;
     private static boolean sRootsInitialized;
 
@@ -72,7 +71,7 @@ public class FileProviderCompat extends ContentProvider {
                     relativePath = relativePath.substring(1);
                 }
                 String encoded = Uri.encode(entry.getKey()) + "/" + Uri.encode(relativePath, "/");
-                return Uri.parse("content://" + AUTHORITY + "/" + encoded);
+                return Uri.parse("content://" + context.getPackageName() + ".fileprovider/" + encoded);
             }
         }
         throw new IllegalArgumentException("File not within configured roots: " + filePath);
