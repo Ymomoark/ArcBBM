@@ -108,22 +108,58 @@ public class PlayerApi {
     }
 
     /**
+     * 判断地址是否是 UPOS 镜像可以直接接收的标准路径。
+     *
+     * mCDN 地址通常是 /v1/resource/upgcxcode/...。它虽然也包含
+     * "/upgcxcode/"，但不能只替换主机名，否则固定节点会返回 403；
+     * 这种地址必须先从 backupUrl 选择标准的 /upgcxcode/... 地址。
+     */
+    private static boolean isSwitchableCdnUrl(String url) {
+        if (url == null || url.length() == 0) return false;
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0) return false;
+        int pathStart = url.indexOf('/', schemeEnd + 3);
+        if (pathStart < 0) return false;
+        int queryStart = url.indexOf('?', pathStart);
+        String path = queryStart >= 0
+                ? url.substring(pathStart, queryStart) : url.substring(pathStart);
+        return path.startsWith("/upgcxcode/");
+    }
+
+    /**
      * 按设置把视频/音频地址换到指定 UPOS 镜像节点。
      * 地址签名不绑定主机名，只换域名（并重置端口）签名仍有效；
      * mcdn/pcdn 边缘节点带特殊端口，必须一并去掉。
-     * 自动模式（未设置）原样返回。
+     * 自动模式（未设置）或特殊 mCDN 路径原样返回。
      */
     private static String applyCdnHost(String url) {
         if (url == null || url.length() == 0) return url;
         String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
         if (host == null || host.length() == 0) return url;
-        if (url.indexOf("/upgcxcode/") < 0) return url;
+        if (!isSwitchableCdnUrl(url)) return url;
         int schemeEnd = url.indexOf("://");
         if (schemeEnd < 0) return url;
         int pathStart = url.indexOf('/', schemeEnd + 3);
         if (pathStart < 0) return url;
-        // 注意：os 等参数在 uparams 签名范围内，只换域名、参数原样保留签名才有效
+        // 注意：os 等参数在 uparams 签名范围内，只换域名、参数原样保留签名
         return "https://" + host + url.substring(pathStart);
+    }
+
+    /**
+     * 选 CDN 节点时，从 mCDN 主地址切到 backupUrl 中的标准 UPOS 地址。
+     * backupUrl 可能同时包含 mCDN、边缘节点和 UPOS 地址，只接受最后一种。
+     */
+    private static String chooseCdnSource(String url, JSONArray backup) {
+        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
+        if (host == null || host.length() == 0 || isSwitchableCdnUrl(url)
+                || backup == null) {
+            return url;
+        }
+        for (int i = 0; i < backup.length(); i++) {
+            String candidate = backup.optString(i, "");
+            if (isSwitchableCdnUrl(candidate)) return candidate;
+        }
+        return url;
     }
 
     private static String dashUrl(JSONObject item) {
@@ -137,19 +173,9 @@ public class PlayerApi {
         if (url.length() == 0 && backup != null && backup.length() > 0) {
             url = backup.optString(0, "");
         }
-        // 选了 CDN 节点时：baseUrl 若是 mcdn 的 /v1/resource 特化地址不能换域名，
-        // 改从 backupUrl 里挑一条 upgcxcode 地址再换；都没有就原样用 baseUrl。
-        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
-        if (host != null && host.length() > 0
-                && url.indexOf("/upgcxcode/") < 0 && backup != null) {
-            for (int i = 0; i < backup.length(); i++) {
-                String candidate = backup.optString(i, "");
-                if (candidate.indexOf("/upgcxcode/") >= 0) {
-                    url = candidate;
-                    break;
-                }
-            }
-        }
+        // 选了 CDN 节点时：baseUrl 若是 mcdn 的 /v1/resource 特化地址，
+        // 改从 backupUrl 里挑一条标准 upgcxcode 地址再换；都没有就原样用 baseUrl。
+        url = chooseCdnSource(url, backup);
         return applyCdnHost(url);
     }
 
@@ -182,11 +208,14 @@ public class PlayerApi {
         String url = item.optString("url", "");
         if (url.length() == 0) url = item.optString("base_url", "");
         if (url.length() == 0) url = item.optString("baseUrl", "");
-        if (url.length() == 0) {
-            JSONArray backup = item.optJSONArray("backup_url");
-            if (backup == null || backup.length() == 0) backup = item.optJSONArray("backupUrl");
-            if (backup != null && backup.length() > 0) url = backup.optString(0, "");
+        JSONArray backup = item.optJSONArray("backup_url");
+        if (backup == null || backup.length() == 0) backup = item.optJSONArray("backupUrl");
+        if (url.length() == 0 && backup != null && backup.length() > 0) {
+            url = backup.optString(0, "");
         }
+        // durl 也可能把 mCDN 的 /v1/resource 地址放在主地址中，
+        // 与 DASH 一样必须先挑标准 backup，再应用固定 CDN。
+        url = chooseCdnSource(url, backup);
         return applyCdnHost(url);
     }
 
