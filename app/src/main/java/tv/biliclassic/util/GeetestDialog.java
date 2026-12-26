@@ -77,7 +77,21 @@ public class GeetestDialog {
                 String configJson = null;
                 String err = null;
                 try {
-                    String resp = NetWorkUtil.get("https://api.geetest.com/gettype.php?gt=" + mGt);
+                    // 不同场景的 gt 需要不同的 client_type，逐个试
+                    String[] urls = {
+                            "https://api.geetest.com/gettype.php?gt=" + mGt,
+                            "https://api.geetest.com/gettype.php?gt=" + mGt
+                                    + "&client_type=web_mobile",
+                            "https://api.geetest.com/gettype.php?gt=" + mGt
+                                    + "&client_type=android&pt=20",
+                            "https://api.geetest.com/gettype.php?gt=" + mGt
+                                    + "&client_type=web",
+                    };
+                    String resp = null;
+                    for (String u : urls) {
+                        resp = NetWorkUtil.get(u);
+                        if (resp != null && resp.indexOf("\"success\"") >= 0) break;
+                    }
                     if (resp != null) {
                         String t = resp.trim();
                         // 响应形如 ({...})
@@ -99,7 +113,9 @@ public class GeetestDialog {
                                 configJson = data.toString();
                             }
                         } else {
-                            err = "极验配置失败：" + cfg.optString("status", resp);
+                            err = "极验配置失败：" + cfg.optString("status", "")
+                                    + " " + cfg.optString("error_code", "")
+                                    + " " + cfg.optString("error_msg", "");
                         }
                     }
                 } catch (Throwable e) {
