@@ -190,7 +190,8 @@ public class SmsLoginFragment extends Fragment {
                         r.recaptchaToken = pre.recaptchaToken;
                     }
                 }
-                // gt 在极验 Web 场景无配置（error_34）时，换一组新的注册参数
+                // gt 在极验 Web 场景无配置（error_34）时，换一组新的注册参数；
+                // 还不行就用 Web 场景的 gt（滑块能渲染）
                 if (r.hasGee() && LoginApi.isGeetestConfigUnavailable(r.geeGt)) {
                     LoginApi.SendResult pre = LoginApi.preCapture();
                     if (pre.hasGee()
@@ -198,6 +199,16 @@ public class SmsLoginFragment extends Fragment {
                         r.geeGt = pre.geeGt;
                         r.geeChallenge = pre.geeChallenge;
                         r.recaptchaToken = pre.recaptchaToken;
+                    } else {
+                        LoginApi.SendResult web = LoginApi.webCaptcha();
+                        if (web.hasGee()) {
+                            r.geeGt = web.geeGt;
+                            r.geeChallenge = web.geeChallenge;
+                            if (web.recaptchaToken != null
+                                    && web.recaptchaToken.length() > 0) {
+                                r.recaptchaToken = web.recaptchaToken;
+                            }
+                        }
                     }
                 }
                 if (!r.hasGee()) {
