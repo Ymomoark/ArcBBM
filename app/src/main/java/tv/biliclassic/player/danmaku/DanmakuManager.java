@@ -983,6 +983,27 @@ public class DanmakuManager {
         }
     }
 
+    // 侧边面板固定 280dp 在平板上太窄，滑块只剩一小截；
+    // 按屏幕宽度的 45% 放宽，上限 420dp，手机上基本不变。
+    public static void applyPanelWidth(View panel) {
+        try {
+            android.util.DisplayMetrics dm = panel.getResources().getDisplayMetrics();
+            int target = (int) Math.min(420f * dm.density, dm.widthPixels * 0.45f);
+            int current = (int) (280f * dm.density);
+            if (target > current) {
+                ViewGroup.LayoutParams lp = panel.getLayoutParams();
+                if (lp == null) {
+                    lp = new ViewGroup.LayoutParams(target,
+                            ViewGroup.LayoutParams.MATCH_PARENT);
+                } else {
+                    lp.width = target;
+                }
+                panel.setLayoutParams(lp);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     public void showOptionsPanel() {
         if (mOptionsPanel != null && mOptionsPanel.isShowing()) {
             mOptionsPanel.dismiss();
@@ -998,6 +1019,7 @@ public class DanmakuManager {
         LayoutInflater inflater = LayoutInflater.from(mActivity);
         View panel = inflater.inflate(R.layout.bili_app_player_options_pannel_danmaku, null);
         applyRightNavBarPadding(panel);
+        applyPanelWidth(panel);
 
         TextView titleView = (TextView) panel.findViewById(R.id.title);
         if (titleView != null) {
@@ -1544,6 +1566,7 @@ public class DanmakuManager {
         LayoutInflater inflater = LayoutInflater.from(mActivity);
         View panel = inflater.inflate(R.layout.bili_app_player_options_pannel_danmaku, null);
         applyRightNavBarPadding(panel);
+        applyPanelWidth(panel);
 
         TextView titleView = (TextView) panel.findViewById(R.id.title);
         if (titleView != null) {
