@@ -85,6 +85,7 @@ public static final String HAPTIC_FEEDBACK = "player_haptic_feedback"; // 触感
     public static final String DOWNLOAD_FORMAT = "download_format"; // "mp4" 或 "original"
     public static final String DIALOG_STYLE = "dialog_style";
     public static final String PLAY_STREAM_FORMAT = "play_stream_format"; // 1=MP4, 16=DASH
+    public static final String VIDEO_CDN_HOST = "video_cdn_host"; // 空=自动, 否则 upos 镜像域名
     public static final String CONVERT_FORMAT = "convert_format"; // 转码输出格式 h264/mpeg4/3gp/mpeg1/wmv
     public static final String ROUND_SCREEN_CENTER = "round_screen_center";
 

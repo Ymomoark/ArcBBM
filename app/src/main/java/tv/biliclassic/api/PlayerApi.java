@@ -106,6 +106,24 @@ public class PlayerApi {
         playerData.qnValueList = values;
     }
 
+    /**
+     * 按设置把视频/音频地址换到指定 UPOS 镜像节点。
+     * 地址签名不绑定主机名，只换域名（并重置端口）签名仍有效；
+     * mcdn/pcdn 边缘节点带特殊端口，必须一并去掉。
+     * 自动模式（未设置）原样返回。
+     */
+    private static String applyCdnHost(String url) {
+        if (url == null || url.length() == 0) return url;
+        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
+        if (host == null || host.length() == 0) return url;
+        if (url.indexOf("/upgcxcode/") < 0) return url;
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0) return url;
+        int pathStart = url.indexOf('/', schemeEnd + 3);
+        if (pathStart < 0) return url;
+        return "https://" + host + url.substring(pathStart);
+    }
+
     private static String dashUrl(JSONObject item) {
         if (item == null) return "";
         String url = item.optString("baseUrl", "");
@@ -119,7 +137,7 @@ public class PlayerApi {
                 url = backup.optString(0, "");
             }
         }
-        return url;
+        return applyCdnHost(url);
     }
 
     private static String dashAudioUrl(JSONObject item) {
@@ -156,7 +174,7 @@ public class PlayerApi {
             if (backup == null || backup.length() == 0) backup = item.optJSONArray("backupUrl");
             if (backup != null && backup.length() > 0) url = backup.optString(0, "");
         }
-        return url;
+        return applyCdnHost(url);
     }
 
     private static JSONObject selectDashVideoEntry(JSONArray video, int targetQn) throws JSONException {
