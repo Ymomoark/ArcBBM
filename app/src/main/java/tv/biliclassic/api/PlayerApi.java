@@ -122,31 +122,32 @@ public class PlayerApi {
         if (schemeEnd < 0) return url;
         int pathStart = url.indexOf('/', schemeEnd + 3);
         if (pathStart < 0) return url;
-        String result = "https://" + host + url.substring(pathStart);
-        // DASH 地址的 os 参数标明原 CDN 类型，只换域名不换 os 会被节点拒绝；
-        // MP4 地址通常没有这个参数，有则一并改。
-        String os = null;
-        if (host.indexOf("mirrorali") >= 0) os = "ali";
-        else if (host.indexOf("mirrorcos") >= 0) os = "cos";
-        else if (host.indexOf("mirrorhw") >= 0) os = "hw";
-        else if (host.indexOf("mirror08c") >= 0) os = "08c";
-        if (os != null) {
-            result = result.replaceAll("([?&])os=[^&]*", "$1os=" + os);
-        }
-        return result;
+        // 注意：os 等参数在 uparams 签名范围内，只换域名、参数原样保留签名才有效
+        return "https://" + host + url.substring(pathStart);
     }
 
     private static String dashUrl(JSONObject item) {
         if (item == null) return "";
         String url = item.optString("baseUrl", "");
         if (url.length() == 0) url = item.optString("base_url", "");
-        if (url.length() == 0) {
-            JSONArray backup = item.optJSONArray("backupUrl");
-            if (backup == null || backup.length() == 0) {
-                backup = item.optJSONArray("backup_url");
-            }
-            if (backup != null && backup.length() > 0) {
-                url = backup.optString(0, "");
+        JSONArray backup = item.optJSONArray("backupUrl");
+        if (backup == null || backup.length() == 0) {
+            backup = item.optJSONArray("backup_url");
+        }
+        if (url.length() == 0 && backup != null && backup.length() > 0) {
+            url = backup.optString(0, "");
+        }
+        // 选了 CDN 节点时：baseUrl 若是 mcdn 的 /v1/resource 特化地址不能换域名，
+        // 改从 backupUrl 里挑一条 upgcxcode 地址再换；都没有就原样用 baseUrl。
+        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
+        if (host != null && host.length() > 0
+                && url.indexOf("/upgcxcode/") < 0 && backup != null) {
+            for (int i = 0; i < backup.length(); i++) {
+                String candidate = backup.optString(i, "");
+                if (candidate.indexOf("/upgcxcode/") >= 0) {
+                    url = candidate;
+                    break;
+                }
             }
         }
         return applyCdnHost(url);

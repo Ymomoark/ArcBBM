@@ -5054,6 +5054,17 @@ mDashTsSeekThread = null;
                 .show();
     }
 
+    private static String hostOf(String url) {
+        if (url == null || url.length() == 0) return "-";
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0) return "-";
+        int pathStart = url.indexOf('/', schemeEnd + 3);
+        String host = pathStart < 0 ? url.substring(schemeEnd + 3)
+                : url.substring(schemeEnd + 3, pathStart);
+        if (url.indexOf("/v1/resource") >= 0) host += " (v1/resource)";
+        return host;
+    }
+
     private void showMediaInfoDialog() {
         String decoder;
         if (decoderType == DECODER_SYSTEM) {
@@ -5093,7 +5104,11 @@ mDashTsSeekThread = null;
                 .append(DanmakuManager.isSimpleEngineEnabled() ? "BT-5" : "烈焰弹幕使")
                 .append("\n");
         if (duration.length() > 0) {
-            msg.append("时长: ").append(duration);
+            msg.append("时长: ").append(duration).append("\n");
+        }
+        msg.append("视频节点: ").append(hostOf(videoUrl));
+        if (audioUrl != null && audioUrl.length() > 0) {
+            msg.append("\n音频节点: ").append(hostOf(audioUrl));
         }
 
         new AlertDialog.Builder(tv.biliclassic.util.SdkHelper.dialogContext(DialogUtil.wrap(this)))
