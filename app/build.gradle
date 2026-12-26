@@ -174,21 +174,32 @@ task zopfliSign(type: Exec) {
     group = 'build'
     dependsOn 'zopfliAlign'
     doFirst {
+        // Resolve signing parameters at execution time only, so that
+        // configuring the project (e.g. a debug CI build without a
+        // keystore) does not fail on the missing keystore.properties.
         if (!keystorePropsFile.exists()) {
-            throw new GradleException('Missing keystore.properties')
+            throw new GradleException('Missing keystore.properties: ' +
+                    'create it in the project root with storeFile, ' +
+                    'storePassword, keyPassword and keyAlias to sign a release build.')
+        }
+        def requiredProps = ['storeFile', 'storePassword', 'keyPassword', 'keyAlias']
+        def missingProps = requiredProps.findAll { !keystoreProps.getProperty(it) }
+        if (!missingProps.isEmpty()) {
+            throw new GradleException('keystore.properties is missing: ' +
+                    missingProps.join(', '))
         }
         finalApk.delete()
+        commandLine javaExe.absolutePath, '-jar', apksignerJar.absolutePath, 'sign',
+                '--ks', rootProject.file(keystoreProps.getProperty('storeFile')).absolutePath,
+                '--ks-pass', 'pass:' + keystoreProps.getProperty('storePassword'),
+                '--key-pass', 'pass:' + keystoreProps.getProperty('keyPassword'),
+                '--ks-key-alias', keystoreProps.getProperty('keyAlias'),
+                '--v1-signing-enabled', 'true',
+                '--v2-signing-enabled', 'true',
+                '--v3-signing-enabled', 'true',
+                '--v4-signing-enabled', 'false',
+                '--out', finalApk.absolutePath, zopfliAligned.absolutePath
     }
-    commandLine javaExe.absolutePath, '-jar', apksignerJar.absolutePath, 'sign',
-            '--ks', rootProject.file(keystoreProps.getProperty('storeFile')).absolutePath,
-            '--ks-pass', 'pass:' + keystoreProps.getProperty('storePassword'),
-            '--key-pass', 'pass:' + keystoreProps.getProperty('keyPassword'),
-            '--ks-key-alias', keystoreProps.getProperty('keyAlias'),
-            '--v1-signing-enabled', 'true',
-            '--v2-signing-enabled', 'true',
-            '--v3-signing-enabled', 'true',
-            '--v4-signing-enabled', 'false',
-            '--out', finalApk.absolutePath, zopfliAligned.absolutePath
 }
 
 task zopfliRelease {
