@@ -71,6 +71,7 @@ public class DanmakuManager {
     private static final String KEY_BLOCK_GUEST = "danmaku_block_guest";
     private static final String KEY_BLOCK_COLORFUL = "danmaku_block_colorful";
     private static final String KEY_DUP_MERGE = "danmaku_duplicate_merge";
+    private static final String KEY_ENABLED = "danmaku_enabled";
     private static final float DEFAULT_TEXT_SIZE = 1.0f;
     public static final String KEY_ENGINE_MANUAL = "danmaku_engine_mode_manual";
 
@@ -172,6 +173,7 @@ public class DanmakuManager {
         mIsLive = isLive;
         mLiveRoomId = liveRoomId > 0 ? liveRoomId : aid;
         mRes = activity.getResources();
+        mEnabled = SharedPreferencesUtil.getBoolean(KEY_ENABLED, true);
     }
 
     public void setOfflineDanmakuFile(File danmakuFile) {
@@ -927,6 +929,7 @@ public class DanmakuManager {
 
     public void toggleVisibility() {
         mEnabled = !mEnabled;
+        SharedPreferencesUtil.putBoolean(KEY_ENABLED, mEnabled);
         updateVisibility();
     }
 
@@ -952,6 +955,27 @@ public class DanmakuManager {
         return wrapper;
     }
 
+    // 横屏时虚拟导航键在右侧的设备（如 Kindle Fire）会压住贴右面板的开关，
+    // 按真实屏幕宽与可用宽之差给面板右侧留出导航键宽度。
+    public static void applyRightNavBarPadding(View panel) {
+        try {
+            android.view.Display display = ((Activity) panel.getContext())
+                    .getWindowManager().getDefaultDisplay();
+            android.util.DisplayMetrics usable = new android.util.DisplayMetrics();
+            display.getMetrics(usable);
+            android.util.DisplayMetrics real = new android.util.DisplayMetrics();
+            java.lang.reflect.Method m = android.view.Display.class
+                    .getMethod("getRealMetrics", android.util.DisplayMetrics.class);
+            m.invoke(display, real);
+            int navWidth = real.widthPixels - usable.widthPixels;
+            if (navWidth > 0 && usable.widthPixels > usable.heightPixels) {
+                panel.setPadding(panel.getPaddingLeft(), panel.getPaddingTop(),
+                        panel.getPaddingRight() + navWidth, panel.getPaddingBottom());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     public void showOptionsPanel() {
         if (mOptionsPanel != null && mOptionsPanel.isShowing()) {
             mOptionsPanel.dismiss();
@@ -966,6 +990,7 @@ public class DanmakuManager {
 
         LayoutInflater inflater = LayoutInflater.from(mActivity);
         View panel = inflater.inflate(R.layout.bili_app_player_options_pannel_danmaku, null);
+        applyRightNavBarPadding(panel);
 
         TextView titleView = (TextView) panel.findViewById(R.id.title);
         if (titleView != null) {

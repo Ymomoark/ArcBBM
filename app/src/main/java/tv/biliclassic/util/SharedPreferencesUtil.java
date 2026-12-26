@@ -81,6 +81,7 @@ public class SharedPreferencesUtil {
     public static final String ENABLE_GESTURE = "player_enable_gesture";
 public static final String HAPTIC_FEEDBACK = "player_haptic_feedback"; // 触感反馈开关，默认开
     public static final String COMMENT_SWIPE_ENABLE = "player_comment_swipe";
+    public static final String COMMENT_SWIPE_SIDE = "player_comment_swipe_side"; // 0=右边缘滑出, 1=左边缘滑出
     public static final String DOWNLOAD_FORMAT = "download_format"; // "mp4" 或 "original"
     public static final String DIALOG_STYLE = "dialog_style";
     public static final String PLAY_STREAM_FORMAT = "play_stream_format"; // 1=MP4, 16=DASH

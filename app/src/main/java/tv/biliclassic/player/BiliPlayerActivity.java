@@ -335,8 +335,10 @@ public class BiliPlayerActivity extends Activity implements
 
     private int completionAction = COMPLETION_ACTION_PAUSE;
     private boolean enableGesture = true;
-    // 右边缘侧滑呼出评论区开关（可在播放选项面板关闭）
+    // 边缘侧滑呼出评论区开关（可在播放选项面板关闭）
     private boolean commentSwipeEnabled = true;
+    // 评论滑出方向：false=右边缘（默认），true=左边缘（虚拟键在右侧的设备避开误触）
+    private boolean commentSwipeFromLeft = false;
     private boolean keepBackground;
     private boolean backgroundRestoreEnabled = true;
     private boolean autoRotation;
@@ -882,6 +884,7 @@ public class BiliPlayerActivity extends Activity implements
         }
         enableGesture = SharedPreferencesUtil.getBoolean(SharedPreferencesUtil.ENABLE_GESTURE, true);
         commentSwipeEnabled = SharedPreferencesUtil.getBoolean(SharedPreferencesUtil.COMMENT_SWIPE_ENABLE, true);
+        commentSwipeFromLeft = SharedPreferencesUtil.getInt(SharedPreferencesUtil.COMMENT_SWIPE_SIDE, 0) == 1;
         keepBackground = SharedPreferencesUtil.getBoolean(SharedPreferencesUtil.KEEP_BACKGROUND, false);
         if (mRendererType != RENDERER_TEXTUREVIEW) {
             keepBackground = false;
@@ -2407,9 +2410,12 @@ public class BiliPlayerActivity extends Activity implements
         commentOverlay.setVisibility(View.VISIBLE);
         View panel = commentOverlay.findViewById(R.id.comment_panel);
         if (panel != null) {
-            panel.layout(0, panel.getTop(), panel.getWidth(), panel.getBottom());
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            lp.gravity = commentSwipeFromLeft ? Gravity.LEFT : Gravity.RIGHT;
+            panel.setLayoutParams(lp);
             android.view.animation.Animation anim = android.view.animation.AnimationUtils.loadAnimation(this,
-                    R.anim.options_pannel_in);
+                    commentSwipeFromLeft ? R.anim.options_pannel_in_left
+                            : R.anim.options_pannel_in);
             panel.startAnimation(anim);
         }
         if (commentScrim != null) {
@@ -2426,7 +2432,8 @@ public class BiliPlayerActivity extends Activity implements
         View panel = commentOverlay.findViewById(R.id.comment_panel);
         if (panel != null) {
             android.view.animation.Animation anim = android.view.animation.AnimationUtils.loadAnimation(this,
-                    R.anim.options_pannel_out);
+                    commentSwipeFromLeft ? R.anim.options_pannel_out_left
+                            : R.anim.options_pannel_out);
             anim.setAnimationListener(new android.view.animation.Animation.AnimationListener() {
                 @Override
                 public void onAnimationStart(android.view.animation.Animation animation) {}
@@ -3840,7 +3847,8 @@ mDashTsSeekThread = null;
         if (btnDanmaku != null) {
             btnDanmaku.setVisibility(View.VISIBLE);
             if (btnDanmaku.getCompoundDrawables()[1] != null) {
-                btnDanmaku.getCompoundDrawables()[1].setLevel(0);
+                btnDanmaku.getCompoundDrawables()[1].setLevel(
+                        mDanmakuManager != null && !mDanmakuManager.isEnabled() ? 1 : 0);
             }
         }
         if (btnSendDanmaku != null) {
@@ -4573,6 +4581,7 @@ mDashTsSeekThread = null;
 
         LayoutInflater inflater = LayoutInflater.from(this);
         final View panel = inflater.inflate(R.layout.bili_app_player_options_pannel, null);
+        tv.biliclassic.player.danmaku.DanmakuManager.applyRightNavBarPadding(panel);
 
         // 用 FrameLayout 包裹并右对齐，满宽 PopupWindow 时安全区挤压左侧空白区域
         android.widget.FrameLayout wrapper = new android.widget.FrameLayout(this);
@@ -4669,6 +4678,25 @@ mDashTsSeekThread = null;
                     SharedPreferencesUtil.putBoolean(SharedPreferencesUtil.COMMENT_SWIPE_ENABLE, isChecked);
                 }
             });
+        }
+
+        final TextView commentSwipeSideText = (TextView) panel.findViewById(
+                R.id.player_options_comment_swipe_side_text);
+        if (commentSwipeSideText != null) {
+            commentSwipeSideText.setText(commentSwipeFromLeft ? "左侧滑出" : "右侧滑出");
+            View sideRow = panel.findViewById(R.id.player_options_comment_swipe_side_row);
+            if (sideRow != null) {
+                sideRow.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        commentSwipeFromLeft = !commentSwipeFromLeft;
+                        SharedPreferencesUtil.putInt(
+                                SharedPreferencesUtil.COMMENT_SWIPE_SIDE,
+                                commentSwipeFromLeft ? 1 : 0);
+                        commentSwipeSideText.setText(
+                                commentSwipeFromLeft ? "左侧滑出" : "右侧滑出");
+                    }
+                });
+            }
         }
 
         final CheckBox hapticFeedbackCb = (CheckBox) panel.findViewById(
@@ -6106,8 +6134,10 @@ mDashTsSeekThread = null;
 
             switch (ev.getAction()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (ev.getX() >= screenWidth - edgeThreshold) {
-                        touchStartX = ev.getX();
+                    if (commentSwipeFromLeft ? ev.getX() <= edgeThreshold
+                            : ev.getX() >= screenWidth - edgeThreshold) {
+                        // 0 是未跟踪哨兵，左边缘触点 x 可能为 0，钳到 1
+                        touchStartX = Math.max(ev.getX(), 1f);
                         touchStartY = ev.getY();
                         if (mGestureController != null) {
                             mGestureController.setEnableGesture(false);
@@ -6118,7 +6148,8 @@ mDashTsSeekThread = null;
 
                 case MotionEvent.ACTION_MOVE:
                     if (touchStartX > 0) {
-                        float dx = touchStartX - ev.getX();
+                        float dx = commentSwipeFromLeft
+                                ? ev.getX() - touchStartX : touchStartX - ev.getX();
                         float dy = Math.abs(touchStartY - ev.getY());
 
                         // 水平滑动超过阈值，打开评论
