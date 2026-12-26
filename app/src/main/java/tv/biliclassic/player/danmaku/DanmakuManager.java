@@ -991,14 +991,14 @@ public class DanmakuManager {
             int target = (int) Math.min(420f * dm.density, dm.widthPixels * 0.45f);
             int current = (int) (280f * dm.density);
             if (target > current) {
+                // 面板随后会被 wrapRight 以 WRAP_CONTENT 加入，LayoutParams 宽度会被覆盖，
+                // 用 minWidth 才能保证实际宽度（简易引擎面板内容窄，只靠内容撑不开）
+                panel.setMinimumWidth(target);
                 ViewGroup.LayoutParams lp = panel.getLayoutParams();
-                if (lp == null) {
-                    lp = new ViewGroup.LayoutParams(target,
-                            ViewGroup.LayoutParams.MATCH_PARENT);
-                } else {
+                if (lp != null && lp.width > 0) {
                     lp.width = target;
+                    panel.setLayoutParams(lp);
                 }
-                panel.setLayoutParams(lp);
             }
         } catch (Throwable ignored) {
         }
