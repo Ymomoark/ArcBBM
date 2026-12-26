@@ -40,48 +40,48 @@
         <activity
             android:name=".CropActivity"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".CrashReportActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".ImageViewerActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".DynamicDetailActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".ReplyListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".ArticleActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".HelpListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".LiveRoomListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".KeyBindingSetupActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".WebViewActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <!-- MainActivity -->
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:configChanges="keyboardHidden|orientation|screenSize" />
 
         <activity
@@ -134,7 +134,7 @@
         <activity
             android:name=".LinkActivity"
             android:exported="true"
-            android:screenOrientation="sensor">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -169,17 +169,17 @@
 
         <activity
             android:name=".SearchActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".LiveInfoActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- AboutActivity -->
         <activity
             android:name=".AboutActivity"
             android:theme="@android:style/Theme.Black.NoTitleBar"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 彩蛋：星战字幕 -->
         <activity
@@ -192,7 +192,7 @@
 
         <activity
             android:name=".VideoDetailActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".nfc.NfcSyncSenderActivity"
@@ -227,21 +227,21 @@
 
         <activity
             android:name=".DeviceInfoActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".UserProfileActivity"
-            android:screenOrientation="sensor"/>
+            android:screenOrientation="portrait"/>
 
         <!-- 注册 LoginActivity -->
         <activity
             android:name=".LoginActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 注册 HistoryActivity -->
         <activity
             android:name=".HistoryActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".HistoryActivityLandscape"
@@ -255,23 +255,23 @@
         <!-- 注册 FollowingListActivity（关注的人） -->
         <activity
             android:name=".FollowingListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 私信会话列表 -->
         <activity
             android:name=".PrivateMsgListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 私信聊天 -->
         <activity
             android:name=".PrivateMsgActivity"
-            android:screenOrientation="sensor"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustPan" />
 
         <!-- 注册 SettingsActivity -->
         <activity
             android:name=".SettingsActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 解码设置 -->
         <activity
@@ -281,17 +281,17 @@
         <!-- 注册 OfflineActivity -->
         <activity
             android:name=".OfflineActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <!-- 注册 LoginActivity -->
         <activity
             android:name=".FavoriteVideoListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 注册 FavoriteFolderActivity -->
         <activity
             android:name=".FavoriteFolderListActivity"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="portrait" />
 
         <!-- 注册 PlayerAnimActivity -->
         <activity
@@ -313,7 +313,7 @@
 
         <activity
             android:name=".metro.MetroSetupActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".metro.MetroSetupActivityLandscape"
@@ -327,7 +327,7 @@
 
         <activity
             android:name=".metro.MetroHomeActivity"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".util.UpdateInstallActivity"
