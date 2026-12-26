@@ -698,6 +698,169 @@
             android:targetActivity=".player.AudioPlayerActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
+
+        <!-- Portrait aliases: start activities in portrait directly
+             instead of sensor-then-portrait rotation flash -->
+        <activity-alias
+            android:name=".MainActivityPortrait"
+            android:targetActivity=".MainActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".SearchActivityPortrait"
+            android:targetActivity=".SearchActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".VideoDetailActivityPortrait"
+            android:targetActivity=".VideoDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".HistoryActivityPortrait"
+            android:targetActivity=".HistoryActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".WebViewActivityPortrait"
+            android:targetActivity=".WebViewActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".OfflineActivityPortrait"
+            android:targetActivity=".OfflineActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".LinkActivityPortrait"
+            android:targetActivity=".LinkActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".metro.MetroHomeActivityPortrait"
+            android:targetActivity=".metro.MetroHomeActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".metro.MetroSetupActivityPortrait"
+            android:targetActivity=".metro.MetroSetupActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".AboutActivityPortrait"
+            android:targetActivity=".AboutActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".ArticleActivityPortrait"
+            android:targetActivity=".ArticleActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".CrashReportActivityPortrait"
+            android:targetActivity=".CrashReportActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".CropActivityPortrait"
+            android:targetActivity=".CropActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".DeviceInfoActivityPortrait"
+            android:targetActivity=".DeviceInfoActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".DynamicDetailActivityPortrait"
+            android:targetActivity=".DynamicDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".FavoriteFolderListActivityPortrait"
+            android:targetActivity=".FavoriteFolderListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".FavoriteVideoListActivityPortrait"
+            android:targetActivity=".FavoriteVideoListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".FollowingListActivityPortrait"
+            android:targetActivity=".FollowingListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".HelpListActivityPortrait"
+            android:targetActivity=".HelpListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".ImageViewerActivityPortrait"
+            android:targetActivity=".ImageViewerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".KeyBindingSetupActivityPortrait"
+            android:targetActivity=".KeyBindingSetupActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".LiveInfoActivityPortrait"
+            android:targetActivity=".LiveInfoActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".LiveRoomListActivityPortrait"
+            android:targetActivity=".LiveRoomListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".LoginActivityPortrait"
+            android:targetActivity=".LoginActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".PartitionDetailActivityPortrait"
+            android:targetActivity=".PartitionDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".PrivateMsgActivityPortrait"
+            android:targetActivity=".PrivateMsgActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".PrivateMsgListActivityPortrait"
+            android:targetActivity=".PrivateMsgListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".ReplyListActivityPortrait"
+            android:targetActivity=".ReplyListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".SettingsActivityPortrait"
+            android:targetActivity=".SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".UserProfileActivityPortrait"
+            android:targetActivity=".UserProfileActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".subsettings.DecoderSettingsActivityPortrait"
+            android:targetActivity=".subsettings.DecoderSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity-alias
+            android:name=".player.AudioPlayerActivityPortrait"
+            android:targetActivity=".player.AudioPlayerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

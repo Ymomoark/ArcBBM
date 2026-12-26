@@ -367,7 +367,7 @@ public class SettingsActivity extends BaseActivity {
                     Intent intent = new Intent();
                     intent.setClassName(SettingsActivity.this,
                             isChecked ? "tv.biliclassic.MainActivityLandscape"
-                                    : "tv.biliclassic.MainActivity");
+                                    : "tv.biliclassic.MainActivityPortrait");
                     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     startActivity(intent);
                     finish();
