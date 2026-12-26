@@ -1650,6 +1650,18 @@ public class DanmakuManager {
     private interface BlockToggle { void set(boolean blocked); }
     private interface SeekCallback { void onChanged(float value); }
 
+    private void wireBlockCb(View panel, int cbId, boolean initChecked, final String label, final BlockToggle toggle) {
+        CheckBox cb = (CheckBox) panel.findViewById(cbId);
+        if (cb == null) return;
+        cb.setChecked(initChecked);
+        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                toggle.set(checked);
+                toast((checked ? "已屏蔽" : "已取消屏蔽") + label + "弹幕");
+            }
+        });
+    }
+
     private String formatLevel(float v, int fmt) {
         if (fmt == FMT_DENSITY) return v >= 999f ? "不限" : String.valueOf((int) v);
         if (fmt == FMT_PERCENT) return Math.round(v * 100f) + "%";
