@@ -94,6 +94,20 @@ public final class MirrorFetcher {
         return root + "/" + p;
     }
 
+    /**
+     * ArcBBM 自己的更新源：version.json 放在仓库 docs/api/ 下，
+     * 经 GitHub CDN 镜像分发（jsDelivr / Statically），raw 作兜底。
+     * 更新检查只走这里，不再查上游作者的服务器；
+     * 其余路径（回声洞等）仍走内置镜像表。
+     */
+    private static String[] updateHosts() {
+        return new String[]{
+                "https://cdn.jsdelivr.net/gh/Ymomoark/ArcBBM@android/docs",
+                "https://cdn.statically.io/gh/Ymomoark/ArcBBM/android/docs",
+                "https://raw.githubusercontent.com/Ymomoark/ArcBBM/android/docs"
+        };
+    }
+
     /** 读取动态下发并仍新鲜的镜像表；否则回退内置表。 */
     private static String[] mirrors(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -162,6 +176,10 @@ public final class MirrorFetcher {
         // the flat legacy format (backup source update.php) breaks changelog
         // and branch checks, so it is only a last resort and never cached.
         boolean needRich = "api/version.json".equals(path);
+        if (needRich && ttl > 6L * 3600L * 1000L) {
+            // 更新检查别缓存太久：发版后最多 6 小时内能被发现
+            ttl = 6L * 3600L * 1000L;
+        }
 
         SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String cacheKey = cacheKeyOf(path);
@@ -175,9 +193,11 @@ public final class MirrorFetcher {
             return cached;
         }
 
-        // 2) 声明了该路径重写的源优先（如 oldpods 的回声洞 PHP），再用偏好源
-        String[] hosts = mirrors(app);
-        String preferred = sp.getString(KEY_PREFERRED_HOST, null);
+        // 2) 声明了该路径重写的源优先（如 oldpods 的回声洞 PHP），再用偏好源。
+        //    version.json 例外：只查 ArcBBM 自己的 GitHub CDN 源，
+        //    也不沿用其他路径记下的偏好源。
+        String[] hosts = needRich ? updateHosts() : mirrors(app);
+        String preferred = needRich ? null : sp.getString(KEY_PREFERRED_HOST, null);
         ArrayList ordered = new ArrayList();
         for (int i = 0; i < hosts.length; i++) {
             if (rewritesPath(hosts[i], path)) ordered.add(hosts[i]);
@@ -246,7 +266,7 @@ public final class MirrorFetcher {
                 SharedPreferences.Editor ed = sp.edit();
                 ed.putString(cacheKey, content);
                 ed.putLong(KEY_LAST_FETCH + cacheKey, System.currentTimeMillis());
-                ed.putString(KEY_PREFERRED_HOST, host);
+                if (!needRich) ed.putString(KEY_PREFERRED_HOST, host);
                 if (responseEtag[0] != null && responseEtag[0].length() > 0) {
                     ed.putString(KEY_ETAG + cacheKey, responseEtag[0]);
                 }
