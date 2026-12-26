@@ -1314,7 +1314,7 @@ public abstract class BaseActivity extends FragmentActivity {
     /**
      * 检测是否为横屏设备
      */
-    protected boolean isLandscapeDevice() {
+    public static boolean isLandscapeDevice() {
         String model = android.os.Build.MODEL;
         String device = getBuildField("DEVICE");
         String manufacturer = getManufacturer();
@@ -1417,6 +1417,21 @@ public abstract class BaseActivity extends FragmentActivity {
             super.startActivity(tv.biliclassic.util.OrientationAlias.wrap(this, intent));
         } catch (android.content.ActivityNotFoundException e) {
             super.startActivity(intent);
+        }
+    }
+
+    // Fragment.startActivity() routes through here, bypassing the
+    // startActivity/startActivityForResult overrides above (support-v4
+    // FragmentActivity calls Activity.startActivityForResult directly),
+    // so orientation wrapping must happen here too.
+    @Override
+    public void startActivityFromFragment(android.support.v4.app.Fragment fragment,
+                                          Intent intent, int requestCode) {
+        try {
+            super.startActivityFromFragment(fragment,
+                    tv.biliclassic.util.OrientationAlias.wrap(this, intent), requestCode);
+        } catch (android.content.ActivityNotFoundException e) {
+            super.startActivityFromFragment(fragment, intent, requestCode);
         }
     }
 

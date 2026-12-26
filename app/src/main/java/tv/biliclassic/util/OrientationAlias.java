@@ -107,7 +107,8 @@ public final class OrientationAlias {
         for (String[] row : MAP) {
             if (!row[0].equals(className)) continue;
             boolean tablet = SdkHelper.getBooleanResource(context.getResources(), R.bool.is_tablet);
-            boolean landscape = SharedPreferencesUtil.getBoolean("landscape_enabled", false);
+            boolean landscape = SharedPreferencesUtil.getBoolean("landscape_enabled",
+                    tv.biliclassic.BaseActivity.isLandscapeDevice());
             // Mirror BaseActivity's orientation policy so the activity
             // starts in its final orientation instead of rotating after
             // onCreate (e.g. sensor landscape -> forced portrait flash).
