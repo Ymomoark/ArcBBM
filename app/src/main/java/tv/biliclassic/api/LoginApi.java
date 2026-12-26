@@ -347,6 +347,17 @@ public class LoginApi {
         }
     }
 
+    /** 极验配置是否不可用（error_34 等）：该 gt 在 Web 场景没有配置，需要换一组新的 */
+    public static boolean isGeetestConfigUnavailable(String gt) {
+        try {
+            String resp = tv.biliclassic.util.NetWorkUtil.get(
+                    "https://api.geetest.com/gettype.php?gt=" + gt);
+            return resp == null || resp.indexOf("\"success\"") < 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     /** POST /x/safecenter/captcha/pre 取极验参数（app 场景，滑动验证） */
     public static SendResult preCapture() {
         SendResult r = new SendResult();

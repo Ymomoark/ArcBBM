@@ -190,6 +190,16 @@ public class SmsLoginFragment extends Fragment {
                         r.recaptchaToken = pre.recaptchaToken;
                     }
                 }
+                // gt 在极验 Web 场景无配置（error_34）时，换一组新的注册参数
+                if (r.hasGee() && LoginApi.isGeetestConfigUnavailable(r.geeGt)) {
+                    LoginApi.SendResult pre = LoginApi.preCapture();
+                    if (pre.hasGee()
+                            && !LoginApi.isGeetestConfigUnavailable(pre.geeGt)) {
+                        r.geeGt = pre.geeGt;
+                        r.geeChallenge = pre.geeChallenge;
+                        r.recaptchaToken = pre.recaptchaToken;
+                    }
+                }
                 if (!r.hasGee()) {
                     mUi.post(new Runnable() {
                         @Override
