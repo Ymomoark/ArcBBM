@@ -1647,6 +1647,9 @@ public class DanmakuManager {
         }
     }
 
+    private interface BlockToggle { void set(boolean blocked); }
+    private interface SeekCallback { void onChanged(float value); }
+
     private String formatLevel(float v, int fmt) {
         if (fmt == FMT_DENSITY) return v >= 999f ? "不限" : String.valueOf((int) v);
         if (fmt == FMT_PERCENT) return Math.round(v * 100f) + "%";
