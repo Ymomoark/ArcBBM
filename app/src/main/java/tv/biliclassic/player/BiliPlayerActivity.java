@@ -3856,7 +3856,9 @@ mDashTsSeekThread = null;
             btnSendDanmaku.setVisibility(View.VISIBLE);
         }
         if (btnLock != null) {
-            btnLock.setVisibility(View.VISIBLE);
+            // 竖屏布局不显示锁定按钮。这里位于 onPrepared 的后半段，
+            // 不能无条件设为可见，否则会覆盖前面根据方向做的隐藏处理。
+            btnLock.setVisibility(isPortraitLayout() ? View.GONE : View.VISIBLE);
             if (btnLock.getCompoundDrawables()[1] != null) {
                 btnLock.getCompoundDrawables()[1].setLevel(0);
             }
@@ -6799,7 +6801,19 @@ mDashTsSeekThread = null;
             }
             updateTopBarForOrientation();
             restartProgressUpdates();
-            refreshVideoLayout();
+            // onConfigurationChanged 发生在新窗口尺寸完成布局之前。立即计算时
+            // 仍可能拿到旋转前的 video_container 尺寸，SurfaceView 会因此保持
+            // 旧的宽高；等一次布局完成后再按新方向重算。
+            if (videoView != null) {
+                videoView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isPrepared && !isFinishing()) refreshVideoLayout();
+                    }
+                });
+            } else {
+                refreshVideoLayout();
+            }
         }
     }
     @Override
