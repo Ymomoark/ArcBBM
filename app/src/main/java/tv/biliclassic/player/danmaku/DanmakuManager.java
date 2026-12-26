@@ -72,6 +72,13 @@ public class DanmakuManager {
     private static final String KEY_BLOCK_COLORFUL = "danmaku_block_colorful";
     private static final String KEY_DUP_MERGE = "danmaku_duplicate_merge";
     private static final String KEY_ENABLED = "danmaku_enabled";
+    // 弹幕面板滑块改为离散等级：小面板上连续滑块只能大概滑，等级值直接显示
+    private static final float[] LEVELS_TEXT_SIZE = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
+    private static final float[] LEVELS_DENSITY = {10f, 20f, 30f, 50f, 75f, 100f, 999f}; // 999=不限
+    private static final float[] LEVELS_SPEED = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
+    private static final float[] LEVELS_TRANSPARENCY = {0f, 0.2f, 0.4f, 0.6f, 0.8f, 1.0f};
+    private static final float[] LEVELS_STROKE = {0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
+    private static final int FMT_X = 0, FMT_DENSITY = 1, FMT_PERCENT = 2;
     private static final float DEFAULT_TEXT_SIZE = 1.0f;
     public static final String KEY_ENGINE_MANUAL = "danmaku_engine_mode_manual";
 
@@ -1050,32 +1057,34 @@ public class DanmakuManager {
             });
         }
 
-        wireSeek(panel, R.id.option_danmaku_textsize, 0.5f, 3.0f,
-                DanmakuGlobalConfig.DEFAULT.scaleTextSize, "字号缩放",
+        wireStepped(panel, R.id.option_danmaku_textsize, LEVELS_TEXT_SIZE,
+                DanmakuGlobalConfig.DEFAULT.scaleTextSize, FMT_X,
                 new SeekCallback() { public void onChanged(float v) {
                     DanmakuGlobalConfig.DEFAULT.setScaleTextSize(v);
                     SharedPreferencesUtil.putFloat(KEY_TEXT_SIZE, v);
                 }});
-        wireSeek(panel, R.id.option_danmaku_max_on_screen, 1f, 100f,
-                DanmakuGlobalConfig.DEFAULT.maximumNumsInScreen < 0 ? 50f : DanmakuGlobalConfig.DEFAULT.maximumNumsInScreen,
-                "同屏密度",
+        wireStepped(panel, R.id.option_danmaku_max_on_screen, LEVELS_DENSITY,
+                DanmakuGlobalConfig.DEFAULT.maximumNumsInScreen < 0 ? 999f
+                        : DanmakuGlobalConfig.DEFAULT.maximumNumsInScreen,
+                FMT_DENSITY,
                 new SeekCallback() { public void onChanged(float v) {
-                    DanmakuGlobalConfig.DEFAULT.setMaximumVisibleSizeInScreen((int) v);
-                    SharedPreferencesUtil.putInt(KEY_MAX_SCREEN, (int) v);
+                    int max = v >= 999f ? -1 : (int) v;
+                    DanmakuGlobalConfig.DEFAULT.setMaximumVisibleSizeInScreen(max);
+                    SharedPreferencesUtil.putInt(KEY_MAX_SCREEN, max);
                 }});
-        wireSeek(panel, R.id.option_danmaku_scroll_speed_factor, 0.5f, 3.0f,
-                1.0f / DanmakuGlobalConfig.DEFAULT.scrollSpeedFactor, "弹幕速度",
+        wireStepped(panel, R.id.option_danmaku_scroll_speed_factor, LEVELS_SPEED,
+                1.0f / DanmakuGlobalConfig.DEFAULT.scrollSpeedFactor, FMT_X,
                 new SeekCallback() { public void onChanged(float v) {
                     DanmakuGlobalConfig.DEFAULT.setScrollSpeedFactor(1.0f / v);
                     SharedPreferencesUtil.putFloat(KEY_SPEED, v);
                 }});
-        wireSeek(panel, R.id.option_danmaku_transparency, 0f, 1.0f,
-                1.0f - DanmakuGlobalConfig.DEFAULT.transparency / 255f, "弹幕透明度",
+        wireStepped(panel, R.id.option_danmaku_transparency, LEVELS_TRANSPARENCY,
+                1.0f - DanmakuGlobalConfig.DEFAULT.transparency / 255f, FMT_PERCENT,
                 new SeekCallback() { public void onChanged(float v) {
                     applyDanmakuTransparency(v);
                 }});
         final float savedStroke = SharedPreferencesUtil.getFloat(KEY_STROKE_SCALE, 1.0f);
-        wireSeek(panel, R.id.option_danmaku_stroke_width_scaling, 0.5f, 2.0f, savedStroke, "描边大小",
+        wireStepped(panel, R.id.option_danmaku_stroke_width_scaling, LEVELS_STROKE, savedStroke, FMT_X,
                 new SeekCallback() { public void onChanged(float v) {
                     SharedPreferencesUtil.putFloat(KEY_STROKE_SCALE, v);
                     applyStrokeScale();
@@ -1534,6 +1543,7 @@ public class DanmakuManager {
     private void showSimpleOptionsPanel() {
         LayoutInflater inflater = LayoutInflater.from(mActivity);
         View panel = inflater.inflate(R.layout.bili_app_player_options_pannel_danmaku, null);
+        applyRightNavBarPadding(panel);
 
         TextView titleView = (TextView) panel.findViewById(R.id.title);
         if (titleView != null) {
@@ -1547,6 +1557,8 @@ public class DanmakuManager {
             });
         }
 
+        // 简易引擎不支持合并重复弹幕，整行隐藏（只藏开关会剩一行字）
+        hideIfNotNull(panel, R.id.options_duplicate_merging_row);
         hideIfNotNull(panel, R.id.options_block_group);
         hideIfNotNull(panel, R.id.option_block_top);
         hideIfNotNull(panel, R.id.option_block_scroll);
@@ -1563,31 +1575,32 @@ public class DanmakuManager {
         float alpha = 1.0f - SharedPreferencesUtil.getFloat(KEY_TRANSPARENCY, 0.4f);
         int maxScreen = SharedPreferencesUtil.getInt(KEY_MAX_SCREEN, 50);
 
-        wireSimpleSeek(panel, R.id.option_danmaku_transparency,
-                0f, 1.0f, SharedPreferencesUtil.getFloat(KEY_TRANSPARENCY, 0.4f),
+        wireStepped(panel, R.id.option_danmaku_transparency, LEVELS_TRANSPARENCY,
+                SharedPreferencesUtil.getFloat(KEY_TRANSPARENCY, 0.4f), FMT_PERCENT,
                 new SeekCallback() { public void onChanged(float v) {
                     applyDanmakuTransparency(v);
                 }});
 
-        wireSimpleSeek(panel, R.id.option_danmaku_textsize,
-                0.5f, 3.0f, textScale, "字号",
+        wireStepped(panel, R.id.option_danmaku_textsize, LEVELS_TEXT_SIZE,
+                textScale, FMT_X,
                 new SeekCallback() { public void onChanged(float v) {
                     mSimpleEngine.setScaleTextSize(v);
                     SharedPreferencesUtil.putFloat(KEY_TEXT_SIZE, v);
                 }});
 
-        wireSimpleSeek(panel, R.id.option_danmaku_scroll_speed_factor,
-                0.3f, 3.0f, speed, "速度",
+        wireStepped(panel, R.id.option_danmaku_scroll_speed_factor, LEVELS_SPEED,
+                speed, FMT_X,
                 new SeekCallback() { public void onChanged(float v) {
                     mSimpleEngine.setScrollSpeedFactor(v);
                     SharedPreferencesUtil.putFloat(KEY_SPEED, v);
                 }});
 
-        wireSimpleSeek(panel, R.id.option_danmaku_max_on_screen,
-                1f, 100f, maxScreen > 0 ? maxScreen : 50f, "密度",
+        wireStepped(panel, R.id.option_danmaku_max_on_screen, LEVELS_DENSITY,
+                maxScreen > 0 ? maxScreen : 999f, FMT_DENSITY,
                 new SeekCallback() { public void onChanged(float v) {
-                    mSimpleEngine.setMaximumVisibleSizeInScreen((int) v);
-                    SharedPreferencesUtil.putInt(KEY_MAX_SCREEN, (int) v);
+                    int max = v >= 999f ? -1 : (int) v;
+                    mSimpleEngine.setMaximumVisibleSizeInScreen(max);
+                    SharedPreferencesUtil.putInt(KEY_MAX_SCREEN, max);
                 }});
 
         mOptionsPanel = new PopupWindow(wrapRight(panel),
@@ -1634,66 +1647,38 @@ public class DanmakuManager {
         }
     }
 
-    private void wireSimpleSeek(View panel, int containerId, final float min, final float max,
-                                float curr, final SeekCallback callback) {
-        wireSimpleSeek(panel, containerId, min, max, curr, null, callback);
+    private String formatLevel(float v, int fmt) {
+        if (fmt == FMT_DENSITY) return v >= 999f ? "不限" : String.valueOf((int) v);
+        if (fmt == FMT_PERCENT) return Math.round(v * 100f) + "%";
+        // 倍率：去掉多余的 0，如 1.0x / 1.25x
+        String s = String.valueOf(v);
+        if (s.endsWith(".0")) s = s.substring(0, s.length() - 2);
+        return s + "x";
     }
 
-    private void wireSimpleSeek(View panel, int containerId, final float min, final float max,
-                                float curr, String label, final SeekCallback callback) {
+    private void wireStepped(View panel, int containerId, final float[] levels,
+                             float curr, final int fmt, final SeekCallback callback) {
         View container = panel.findViewById(containerId);
         if (container == null) return;
         SeekBar sb = (SeekBar) container.findViewById(R.id.seekbar);
         final TextView labelView = (TextView) container.findViewById(R.id.label);
         if (sb == null) return;
-        final float range = max - min;
-        sb.setMax(100);
-        sb.setProgress((int) ((curr - min) / range * 100));
-        if (labelView != null) labelView.setText(sb.getProgress() + "%");
+        int nearest = 0;
+        for (int i = 1; i < levels.length; i++) {
+            if (Math.abs(levels[i] - curr) < Math.abs(levels[nearest] - curr)) nearest = i;
+        }
+        sb.setMax(levels.length - 1);
+        sb.setProgress(nearest);
+        if (labelView != null) labelView.setText(formatLevel(levels[nearest], fmt));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (labelView != null) labelView.setText(progress + "%");
+                if (labelView != null) {
+                    labelView.setText(formatLevel(levels[progress], fmt));
+                }
             }
             public void onStartTrackingTouch(SeekBar seekBar) {}
             public void onStopTrackingTouch(SeekBar seekBar) {
-                callback.onChanged(min + range * seekBar.getProgress() / 100f);
-            }
-        });
-    }
-
-    private interface BlockToggle { void set(boolean blocked); }
-    private interface SeekCallback { void onChanged(float value); }
-
-    private void wireBlockCb(View panel, int cbId, boolean initChecked, final String label, final BlockToggle toggle) {
-        CheckBox cb = (CheckBox) panel.findViewById(cbId);
-        if (cb == null) return;
-        cb.setChecked(initChecked);
-        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                toggle.set(checked);
-                toast((checked ? "已屏蔽" : "已取消屏蔽") + label + "弹幕");
-            }
-        });
-    }
-
-    private void wireSeek(View panel, int containerId, final float min, final float max,
-                          float curr, final String label, final SeekCallback callback) {
-        View container = panel.findViewById(containerId);
-        if (container == null) return;
-        SeekBar sb = (SeekBar) container.findViewById(R.id.seekbar);
-        final TextView labelView = (TextView) container.findViewById(R.id.label);
-        if (sb == null) return;
-        final float range = max - min;
-        sb.setMax(100);
-        sb.setProgress((int) ((curr - min) / range * 100));
-        if (labelView != null) labelView.setText(sb.getProgress() + "%");
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (labelView != null) labelView.setText(progress + "%");
-            }
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                callback.onChanged(min + range * seekBar.getProgress() / 100f);
+                callback.onChanged(levels[seekBar.getProgress()]);
             }
         });
     }
