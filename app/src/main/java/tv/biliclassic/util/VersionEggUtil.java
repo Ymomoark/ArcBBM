@@ -14,6 +14,8 @@ public final class VersionEggUtil {
 
     private static int sCount = 0;
     private static long sLast = 0L;
+    private static int sUnlockCount = 0;
+    private static long sUnlockLast = 0L;
 
     private VersionEggUtil() {
     }
@@ -31,6 +33,24 @@ public final class VersionEggUtil {
                 }
                 sLast = now;
                 sCount++;
+                // 连点十次版本号：解锁隐藏的高清试看开关（仅现代设备）
+                if (now - sUnlockLast > 3000L) {
+                    sUnlockCount = 0;
+                }
+                sUnlockLast = now;
+                sUnlockCount++;
+                if (sUnlockCount >= 10) {
+                    sUnlockCount = 0;
+                    if (SdkHelper.getSdkInt() >= 21
+                            && !SharedPreferencesUtil.getBoolean(
+                                    tv.biliclassic.api.HdTrialApi.KEY_UNLOCKED, false)) {
+                        SharedPreferencesUtil.putBoolean(
+                                tv.biliclassic.api.HdTrialApi.KEY_UNLOCKED, true);
+                        android.widget.Toast.makeText(activity,
+                                "已解锁高清试看，去设置里开启",
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }
                 if (sCount >= NEED) {
                     sCount = 0;
                     activity.startActivity(new Intent(activity,
