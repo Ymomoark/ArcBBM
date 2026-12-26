@@ -957,7 +957,7 @@ public class DanmakuManager {
 
     // 横屏时虚拟导航键在右侧的设备（如 Kindle Fire）会压住贴右面板的开关，
     // 按真实屏幕宽与可用宽之差给面板右侧留出导航键宽度。
-    static void applyRightNavBarPadding(View panel) {
+    public static void applyRightNavBarPadding(View panel) {
         try {
             android.view.Display display = ((Activity) panel.getContext())
                     .getWindowManager().getDefaultDisplay();
