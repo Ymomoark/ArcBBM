@@ -84,51 +84,51 @@
             android:screenOrientation="sensor"
             android:configChanges="keyboardHidden|orientation|screenSize" />
 
-        <activity-alias
+        <activity
             android:name=".MainLauncherPortrait"
-            android:targetActivity=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="portrait"
+            android:configChanges="keyboardHidden|orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
-        <activity-alias
+        </activity>
+        <activity
             android:name=".MainLauncherLandscape"
-            android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:screenOrientation="landscape">
+            android:screenOrientation="landscape"
+            android:configChanges="keyboardHidden|orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
-        <activity-alias
+        </activity>
+        <activity
             android:name=".MainLauncherSensor"
-            android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:screenOrientation="sensor">
+            android:screenOrientation="sensor"
+            android:configChanges="keyboardHidden|orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
+        <activity
             android:name=".MainActivityLandscape"
-            android:targetActivity=".MainActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
+            android:screenOrientation="landscape"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
 
 
-        <activity-alias
+        <activity
             android:name=".MainActivitySensor"
-            android:targetActivity=".MainActivity"
             android:exported="false"
-            android:screenOrientation="sensor" />
+            android:screenOrientation="sensor"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
 
         <!-- 外部链接分发 -->
         <activity
@@ -243,14 +243,12 @@
             android:name=".HistoryActivity"
             android:screenOrientation="unspecified" />
 
-        <activity-alias
+        <activity
             android:name=".HistoryActivityLandscape"
-            android:targetActivity=".HistoryActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".HistoryActivitySensor"
-            android:targetActivity=".HistoryActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
@@ -317,17 +315,15 @@
             android:name=".metro.MetroSetupActivity"
             android:screenOrientation="unspecified" />
 
-        <activity-alias
+        <activity
             android:name=".metro.MetroSetupActivityLandscape"
             android:exported="false"
-            android:screenOrientation="landscape"
-            android:targetActivity=".metro.MetroSetupActivity" />
+            android:screenOrientation="landscape" />
 
-        <activity-alias
+        <activity
             android:name=".metro.MetroSetupActivitySensor"
             android:exported="false"
-            android:screenOrientation="sensor"
-            android:targetActivity=".metro.MetroSetupActivity" />
+            android:screenOrientation="sensor" />
 
         <activity
             android:name=".metro.MetroHomeActivity"
@@ -404,461 +400,384 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <activity-alias
+        <activity
             android:name=".SearchActivityLandscape"
-            android:targetActivity=".SearchActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".SearchActivitySensor"
-            android:targetActivity=".SearchActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
-        <activity-alias
+        <activity
             android:name=".VideoDetailActivityLandscape"
-            android:targetActivity=".VideoDetailActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".VideoDetailActivitySensor"
-            android:targetActivity=".VideoDetailActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
-        <activity-alias
+        <activity
             android:name=".WebViewActivityLandscape"
-            android:targetActivity=".WebViewActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".WebViewActivitySensor"
-            android:targetActivity=".WebViewActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
-        <activity-alias
+        <activity
             android:name=".OfflineActivityLandscape"
-            android:targetActivity=".OfflineActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".OfflineActivitySensor"
-            android:targetActivity=".OfflineActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".LinkActivityLandscape"
-            android:targetActivity=".LinkActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".LinkActivitySensor"
-            android:targetActivity=".LinkActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
-        <activity-alias
+        <activity
             android:name=".metro.MetroHomeActivityLandscape"
-            android:targetActivity=".metro.MetroHomeActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".metro.MetroHomeActivitySensor"
-            android:targetActivity=".metro.MetroHomeActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".AboutActivityLandscape"
-            android:targetActivity=".AboutActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
-        <activity-alias
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <activity
             android:name=".AboutActivitySensor"
-            android:targetActivity=".AboutActivity"
             android:exported="false"
-            android:screenOrientation="sensor" />
-        <activity-alias
+            android:screenOrientation="sensor"
+            android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <activity
             android:name=".ArticleActivityLandscape"
-            android:targetActivity=".ArticleActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".ArticleActivitySensor"
-            android:targetActivity=".ArticleActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".CrashReportActivityLandscape"
-            android:targetActivity=".CrashReportActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".CrashReportActivitySensor"
-            android:targetActivity=".CrashReportActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".CropActivityLandscape"
-            android:targetActivity=".CropActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
-        <activity-alias
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity
             android:name=".CropActivitySensor"
-            android:targetActivity=".CropActivity"
             android:exported="false"
-            android:screenOrientation="sensor" />
-        <activity-alias
+            android:screenOrientation="sensor"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity
             android:name=".DeviceInfoActivityLandscape"
-            android:targetActivity=".DeviceInfoActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".DeviceInfoActivitySensor"
-            android:targetActivity=".DeviceInfoActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".DynamicDetailActivityLandscape"
-            android:targetActivity=".DynamicDetailActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".DynamicDetailActivitySensor"
-            android:targetActivity=".DynamicDetailActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".FavoriteFolderListActivityLandscape"
-            android:targetActivity=".FavoriteFolderListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".FavoriteFolderListActivitySensor"
-            android:targetActivity=".FavoriteFolderListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".FavoriteVideoListActivityLandscape"
-            android:targetActivity=".FavoriteVideoListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".FavoriteVideoListActivitySensor"
-            android:targetActivity=".FavoriteVideoListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".FollowingListActivityLandscape"
-            android:targetActivity=".FollowingListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".FollowingListActivitySensor"
-            android:targetActivity=".FollowingListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".HelpListActivityLandscape"
-            android:targetActivity=".HelpListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".HelpListActivitySensor"
-            android:targetActivity=".HelpListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".ImageViewerActivityLandscape"
-            android:targetActivity=".ImageViewerActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".ImageViewerActivitySensor"
-            android:targetActivity=".ImageViewerActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".KeyBindingSetupActivityLandscape"
-            android:targetActivity=".KeyBindingSetupActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".KeyBindingSetupActivitySensor"
-            android:targetActivity=".KeyBindingSetupActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".LiveInfoActivityLandscape"
-            android:targetActivity=".LiveInfoActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".LiveInfoActivitySensor"
-            android:targetActivity=".LiveInfoActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".LiveRoomListActivityLandscape"
-            android:targetActivity=".LiveRoomListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".LiveRoomListActivitySensor"
-            android:targetActivity=".LiveRoomListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".LoginActivityLandscape"
-            android:targetActivity=".LoginActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".LoginActivitySensor"
-            android:targetActivity=".LoginActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".PartitionDetailActivityLandscape"
-            android:targetActivity=".PartitionDetailActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
-        <activity-alias
+            android:screenOrientation="landscape"
+            android:configChanges="screenSize|orientation|keyboardHidden" />
+        <activity
             android:name=".PartitionDetailActivitySensor"
-            android:targetActivity=".PartitionDetailActivity"
             android:exported="false"
-            android:screenOrientation="sensor" />
-        <activity-alias
+            android:screenOrientation="sensor"
+            android:configChanges="screenSize|orientation|keyboardHidden" />
+        <activity
             android:name=".PrivateMsgActivityLandscape"
-            android:targetActivity=".PrivateMsgActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
-        <activity-alias
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
             android:name=".PrivateMsgActivitySensor"
-            android:targetActivity=".PrivateMsgActivity"
             android:exported="false"
-            android:screenOrientation="sensor" />
-        <activity-alias
+            android:screenOrientation="sensor"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
             android:name=".PrivateMsgListActivityLandscape"
-            android:targetActivity=".PrivateMsgListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".PrivateMsgListActivitySensor"
-            android:targetActivity=".PrivateMsgListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".ReplyListActivityLandscape"
-            android:targetActivity=".ReplyListActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".ReplyListActivitySensor"
-            android:targetActivity=".ReplyListActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".SettingsActivityLandscape"
-            android:targetActivity=".SettingsActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".SettingsActivitySensor"
-            android:targetActivity=".SettingsActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".UserProfileActivityLandscape"
-            android:targetActivity=".UserProfileActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".UserProfileActivitySensor"
-            android:targetActivity=".UserProfileActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".subsettings.DecoderSettingsActivityLandscape"
-            android:targetActivity=".subsettings.DecoderSettingsActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".subsettings.DecoderSettingsActivitySensor"
-            android:targetActivity=".subsettings.DecoderSettingsActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
-        <activity-alias
+        <activity
             android:name=".player.AudioPlayerActivityLandscape"
-            android:targetActivity=".player.AudioPlayerActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
-        <activity-alias
+        <activity
             android:name=".player.AudioPlayerActivitySensor"
-            android:targetActivity=".player.AudioPlayerActivity"
             android:exported="false"
             android:screenOrientation="sensor" />
 
         <!-- Portrait aliases: start activities in portrait directly
              instead of sensor-then-portrait rotation flash -->
-        <activity-alias
+        <activity
             android:name=".MainActivityPortrait"
-            android:targetActivity=".MainActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity-alias
+            android:screenOrientation="portrait"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+        <activity
             android:name=".SearchActivityPortrait"
-            android:targetActivity=".SearchActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".VideoDetailActivityPortrait"
-            android:targetActivity=".VideoDetailActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".HistoryActivityPortrait"
-            android:targetActivity=".HistoryActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".WebViewActivityPortrait"
-            android:targetActivity=".WebViewActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".OfflineActivityPortrait"
-            android:targetActivity=".OfflineActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".LinkActivityPortrait"
-            android:targetActivity=".LinkActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".metro.MetroHomeActivityPortrait"
-            android:targetActivity=".metro.MetroHomeActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".metro.MetroSetupActivityPortrait"
-            android:targetActivity=".metro.MetroSetupActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".AboutActivityPortrait"
-            android:targetActivity=".AboutActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity-alias
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <activity
             android:name=".ArticleActivityPortrait"
-            android:targetActivity=".ArticleActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".CrashReportActivityPortrait"
-            android:targetActivity=".CrashReportActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".CropActivityPortrait"
-            android:targetActivity=".CropActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity-alias
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity
             android:name=".DeviceInfoActivityPortrait"
-            android:targetActivity=".DeviceInfoActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".DynamicDetailActivityPortrait"
-            android:targetActivity=".DynamicDetailActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".FavoriteFolderListActivityPortrait"
-            android:targetActivity=".FavoriteFolderListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".FavoriteVideoListActivityPortrait"
-            android:targetActivity=".FavoriteVideoListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".FollowingListActivityPortrait"
-            android:targetActivity=".FollowingListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".HelpListActivityPortrait"
-            android:targetActivity=".HelpListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".ImageViewerActivityPortrait"
-            android:targetActivity=".ImageViewerActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".KeyBindingSetupActivityPortrait"
-            android:targetActivity=".KeyBindingSetupActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".LiveInfoActivityPortrait"
-            android:targetActivity=".LiveInfoActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".LiveRoomListActivityPortrait"
-            android:targetActivity=".LiveRoomListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".LoginActivityPortrait"
-            android:targetActivity=".LoginActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".PartitionDetailActivityPortrait"
-            android:targetActivity=".PartitionDetailActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity-alias
+            android:screenOrientation="portrait"
+            android:configChanges="screenSize|orientation|keyboardHidden" />
+        <activity
             android:name=".PrivateMsgActivityPortrait"
-            android:targetActivity=".PrivateMsgActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity-alias
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
             android:name=".PrivateMsgListActivityPortrait"
-            android:targetActivity=".PrivateMsgListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".ReplyListActivityPortrait"
-            android:targetActivity=".ReplyListActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".SettingsActivityPortrait"
-            android:targetActivity=".SettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".UserProfileActivityPortrait"
-            android:targetActivity=".UserProfileActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".subsettings.DecoderSettingsActivityPortrait"
-            android:targetActivity=".subsettings.DecoderSettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
-        <activity-alias
+        <activity
             android:name=".player.AudioPlayerActivityPortrait"
-            android:targetActivity=".player.AudioPlayerActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
     </application>
