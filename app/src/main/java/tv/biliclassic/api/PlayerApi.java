@@ -67,7 +67,8 @@ public class PlayerApi {
         int streamFormat = playerData.type == PlayerData.TYPE_VIDEO
                 ? (forceDash ? 16 : tv.biliclassic.SettingsActivity.getPlayStreamFormat()) : 1;
         return playerData.aid + "_" + playerData.cid + "_" + playerData.qn + "_" + playerData.type + "_" + streamFormat
-                + "_" + tv.biliclassic.SettingsActivity.getVideoCdnHost();
+                + "_" + tv.biliclassic.SettingsActivity.getVideoCdnHost()
+                + "_" + (HdTrialApi.isEnabled() ? "trial" : "web");
     }
 
     /**
@@ -160,6 +161,16 @@ public class PlayerApi {
             if (isSwitchableCdnUrl(candidate)) return candidate;
         }
         return url;
+    }
+
+    /** 给高清试看等外部取流用：按 CDN 设置换节点，mCDN 特化地址改挑标准备用地址。 */
+    public static String applyCdnTo(String url, java.util.List<String> backups) {
+        JSONArray arr = null;
+        if (backups != null && !backups.isEmpty()) {
+            arr = new JSONArray();
+            for (String b : backups) arr.put(b);
+        }
+        return applyCdnHost(chooseCdnSource(url, arr));
     }
 
     private static String dashUrl(JSONObject item) {
@@ -301,6 +312,13 @@ public class PlayerApi {
                 playerData.timeStamp = System.currentTimeMillis();
                 return;
             }
+        }
+
+        // 高清试看（隐藏功能）：成功直接用，失败走下面普通 Web 取流
+        if (!download && !forceDash && playerData.type == PlayerData.TYPE_VIDEO
+                && tv.biliclassic.SettingsActivity.getPlayStreamFormat() == 16
+                && HdTrialApi.tryFill(playerData)) {
+            return;
         }
 
         playerData.timeStamp = System.currentTimeMillis();
