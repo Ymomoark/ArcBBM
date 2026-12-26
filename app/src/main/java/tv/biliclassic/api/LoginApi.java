@@ -358,6 +358,30 @@ public class LoginApi {
         }
     }
 
+    /** Web 场景极验参数（gt 有 Web 配置，滑块能渲染） */
+    public static SendResult webCaptcha() {
+        SendResult r = new SendResult();
+        try {
+            String resp = tv.biliclassic.util.NetWorkUtil.get(
+                    "https://passport.bilibili.com/x/passport-login/captcha?source=main_web");
+            JSONObject j = new JSONObject(resp);
+            r.code = j.optInt("code", -1);
+            JSONObject d = j.optJSONObject("data");
+            if (d != null) {
+                JSONObject g = d.optJSONObject("geetest");
+                if (g != null) {
+                    r.geeGt = g.optString("gt", "");
+                    r.geeChallenge = g.optString("challenge", "");
+                }
+                r.recaptchaToken = d.optString("token", "");
+            }
+        } catch (Throwable e) {
+            r.code = -1;
+            r.message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        }
+        return r;
+    }
+
     /** POST /x/safecenter/captcha/pre 取极验参数（app 场景，滑动验证） */
     public static SendResult preCapture() {
         SendResult r = new SendResult();
