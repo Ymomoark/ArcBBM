@@ -66,7 +66,8 @@ public class PlayerApi {
     private static String buildCacheKey(PlayerData playerData, boolean forceDash) {
         int streamFormat = playerData.type == PlayerData.TYPE_VIDEO
                 ? (forceDash ? 16 : tv.biliclassic.SettingsActivity.getPlayStreamFormat()) : 1;
-        return playerData.aid + "_" + playerData.cid + "_" + playerData.qn + "_" + playerData.type + "_" + streamFormat;
+        return playerData.aid + "_" + playerData.cid + "_" + playerData.qn + "_" + playerData.type + "_" + streamFormat
+                + "_" + tv.biliclassic.SettingsActivity.getVideoCdnHost();
     }
 
     /**
@@ -121,7 +122,18 @@ public class PlayerApi {
         if (schemeEnd < 0) return url;
         int pathStart = url.indexOf('/', schemeEnd + 3);
         if (pathStart < 0) return url;
-        return "https://" + host + url.substring(pathStart);
+        String result = "https://" + host + url.substring(pathStart);
+        // DASH 地址的 os 参数标明原 CDN 类型，只换域名不换 os 会被节点拒绝；
+        // MP4 地址通常没有这个参数，有则一并改。
+        String os = null;
+        if (host.indexOf("mirrorali") >= 0) os = "ali";
+        else if (host.indexOf("mirrorcos") >= 0) os = "cos";
+        else if (host.indexOf("mirrorhw") >= 0) os = "hw";
+        else if (host.indexOf("mirror08c") >= 0) os = "08c";
+        if (os != null) {
+            result = result.replaceAll("([?&])os=[^&]*", "$1os=" + os);
+        }
+        return result;
     }
 
     private static String dashUrl(JSONObject item) {
