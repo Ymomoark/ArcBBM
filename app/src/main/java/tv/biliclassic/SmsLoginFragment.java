@@ -21,7 +21,6 @@ import tv.biliclassic.util.GeetestDialog;
 import tv.biliclassic.util.KeyBindingUtil;
 import tv.biliclassic.util.LoginHelper;
 import tv.biliclassic.util.MsgUtil;
-import tv.biliclassic.util.NetWorkUtil;
 import tv.biliclassic.util.SharedPreferencesUtil;
 
 /**
@@ -38,9 +37,19 @@ public class SmsLoginFragment extends Fragment {
     private TextView status;
     private TextView ccText;
 
-    private String mCaptchaKey = "";
-    private boolean mSending = false;
     private String mArea = "86";
+
+    private Handler mUi;
+    private boolean fromSetup = false;
+    private boolean isDestroyed = false;
+    private boolean mSending = false;
+    private boolean mLoggingIn = false;
+    private GeetestDialog mCaptchaDialog;
+    private Runnable mCountdownTick;
+
+    // 跨 View/Tab 重建保留冷却与 captcha_key，避免切 Tab 或旋转屏幕后丢失发码会话
+    private static long sNextSmsAllowedAtMs = 0L;
+    private static String sCaptchaKey = "";
 
     private static final String KEY_AREA = "sms_area_code";
     private static final String[][] AREA_CODES = {
@@ -62,14 +71,9 @@ public class SmsLoginFragment extends Fragment {
             {"91", "印度"},
     };
 
-    private Handler mUi;
-    private boolean fromSetup = false;
-    private boolean isDestroyed = false;
-
     // 遥控器按键导航
     private final ArrayList<View> mNavViews = new ArrayList<View>();
     private int mNavIndex = -1;
-    private boolean mKeyNavActive = false;
 
     public SmsLoginFragment() {
     }
@@ -94,6 +98,7 @@ public class SmsLoginFragment extends Fragment {
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        isDestroyed = false;
         View view = inflater.inflate(R.layout.fragment_sms_login, container, false);
         telEd = (EditText) view.findViewById(R.id.sms_tel);
         codeEd = (EditText) view.findViewById(R.id.sms_code);
@@ -130,10 +135,15 @@ public class SmsLoginFragment extends Fragment {
                 if (!isTelValid(tel)) {
                     return;
                 }
+                if (sNextSmsAllowedAtMs - System.currentTimeMillis() > 0) {
+                    startSmsCountdown();
+                    return;
+                }
                 if (mSending) {
                     return;
                 }
                 mSending = true;
+                sCaptchaKey = "";
                 sendBtn.setEnabled(false);
                 requestSmsCodeApp(tel, mArea);
             }
@@ -142,6 +152,9 @@ public class SmsLoginFragment extends Fragment {
         loginBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (mLoggingIn) {
+                    return;
+                }
                 String tel = telEd.getText() == null ? "" : telEd.getText().toString().trim().replaceAll("[^0-9]", "");
                 String code = codeEd.getText() == null ? "" : codeEd.getText().toString().trim();
                 if (!isTelValid(tel)) {
@@ -151,19 +164,32 @@ public class SmsLoginFragment extends Fragment {
                     Toast.makeText(getActivity(), "请输入短信验证码", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                loginBySmsApp(tel, code, mArea);
+                if (sCaptchaKey.length() == 0) {
+                    Toast.makeText(getActivity(), "请先点击获取短信验证码", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                mLoggingIn = true;
+                loginBtn.setEnabled(false);
+                loginBySmsApp(tel, code, mArea, sCaptchaKey);
             }
         });
 
         rebuildNavViews();
+        startSmsCountdown();
         return view;
     }
 
     @Override
     public void onDestroyView() {
-        if (mUi != null) mUi.removeCallbacksAndMessages(null);
-        super.onDestroyView();
         isDestroyed = true;
+        if (mUi != null) mUi.removeCallbacksAndMessages(null);
+        if (mCaptchaDialog != null) {
+            mCaptchaDialog.dismiss();
+            mCaptchaDialog = null;
+        }
+        mSending = false;
+        mLoggingIn = false;
+        super.onDestroyView();
     }
 
     // ===== 发送验证码 =====
@@ -175,101 +201,114 @@ public class SmsLoginFragment extends Fragment {
             public void run() {
                 LoginApi.SendResult r = LoginApi.sendSms(tel, area, null, null, null, null);
                 if (r.ok) {
-                    mCaptchaKey = r.captchaKey == null ? "" : r.captchaKey;
-                    smsSentUi();
+                    smsSentUi(r.captchaKey);
                     return;
                 }
-                final int code = r.code;
-                final String msg = r.message;
-                // -105：需要人机验证。先解析响应里的 recaptcha_url，失败再走 /x/safecenter/captcha/pre
+                // 缺少人机验证参数，或返回的 gt 在三代极验无配置（error_34）时：
+                // 只从纯 Web pre 注册补一套完整三元组，不再混用 Web 场景的 captcha token。
+                LoginApi.SendResult cap = r;
                 if (!r.hasGee()) {
                     LoginApi.SendResult pre = LoginApi.preCapture();
                     if (pre.hasGee()) {
-                        r.geeGt = pre.geeGt;
-                        r.geeChallenge = pre.geeChallenge;
-                        r.recaptchaToken = pre.recaptchaToken;
+                        cap = pre;
                     }
-                }
-                // gt 在极验 Web 场景无配置（error_34）时，换一组新的注册参数；
-                // 还不行就用 Web 场景的 gt（滑块能渲染）
-                if (r.hasGee() && LoginApi.isGeetestConfigUnavailable(r.geeGt)) {
+                } else if (LoginApi.isGeetestConfigUnavailable(r.geeGt)) {
                     LoginApi.SendResult pre = LoginApi.preCapture();
                     if (pre.hasGee()
                             && !LoginApi.isGeetestConfigUnavailable(pre.geeGt)) {
-                        r.geeGt = pre.geeGt;
-                        r.geeChallenge = pre.geeChallenge;
-                        r.recaptchaToken = pre.recaptchaToken;
+                        cap = pre;
                     } else {
-                        LoginApi.SendResult web = LoginApi.webCaptcha();
-                        if (web.hasGee()) {
-                            r.geeGt = web.geeGt;
-                            r.geeChallenge = web.geeChallenge;
-                            if (web.recaptchaToken != null
-                                    && web.recaptchaToken.length() > 0) {
-                                r.recaptchaToken = web.recaptchaToken;
-                            }
-                        }
+                        cap = null;
                     }
                 }
-                if (!r.hasGee()) {
+                if (cap == null || !cap.hasGee()) {
+                    final int code = r.code;
+                    final String msg = r.message;
                     mUi.post(new Runnable() {
                         @Override
                         public void run() {
                             mSending = false;
-                            sendBtn.setEnabled(true);
-                            setStatus("发送失败 (" + code + ") " + msg + "，请改用扫码/网页登录");
+                            if (isDestroyed || getActivity() == null) {
+                                return;
+                            }
+                            if (sendBtn != null) {
+                                sendBtn.setEnabled(true);
+                            }
+                            setStatus("发送失败 (" + code + ") " + msg + "，请稍后重试或改用扫码/网页登录");
                         }
                     });
                     return;
                 }
-                final String gt = r.geeGt;
-                final String challenge = r.geeChallenge;
-                final String token = r.recaptchaToken;
+                final String gt = cap.geeGt;
+                final String challenge = cap.geeChallenge;
+                final String token = cap.recaptchaToken;
                 mUi.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isDestroyed || getActivity() == null) {
+                            mSending = false;
+                            return;
+                        }
                         setStatus("需要完成滑动验证…");
-                        GeetestDialog.show(getActivity(), gt, challenge, new GeetestDialog.Callback() {
-                            @Override
-                            public void onSuccess(final String c2, final String validate, final String seccode) {
-                                setStatus("验证通过，正在发送…");
-                                new Thread(new Runnable() {
+                        mCaptchaDialog = GeetestDialog.show(getActivity(), gt, challenge,
+                                new GeetestDialog.Callback() {
                                     @Override
-                                    public void run() {
-                                        LoginApi.SendResult r2 =
-                                                LoginApi.sendSms(tel, area, c2, validate, seccode, token);
-                                        if (r2.ok) {
-                                            mCaptchaKey = r2.captchaKey == null ? "" : r2.captchaKey;
-                                            smsSentUi();
-                                        } else {
-                                            final String m = "(" + r2.code + ") " + r2.message;
-                                            mUi.post(new Runnable() {
-                                                @Override
-                                                public void run() {
-                                                    mSending = false;
-                                                    sendBtn.setEnabled(true);
-                                                    setStatus("发送失败 " + m);
-                                                }
-                                            });
+                                    public void onSuccess(final String c2, final String validate,
+                                                          final String seccode) {
+                                        mCaptchaDialog = null;
+                                        if (isDestroyed || getActivity() == null) {
+                                            return;
                                         }
+                                        setStatus("验证通过，正在发送…");
+                                        new Thread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                LoginApi.SendResult r2 = LoginApi.sendSms(
+                                                        tel, area, c2, validate, seccode, token);
+                                                if (r2.ok) {
+                                                    smsSentUi(r2.captchaKey);
+                                                } else {
+                                                    final String m = "(" + r2.code + ") " + r2.message;
+                                                    mUi.post(new Runnable() {
+                                                        @Override
+                                                        public void run() {
+                                                            mSending = false;
+                                                            if (isDestroyed || getActivity() == null) {
+                                                                return;
+                                                            }
+                                                            if (sendBtn != null) {
+                                                                sendBtn.setEnabled(true);
+                                                            }
+                                                            setStatus("发送失败 " + m);
+                                                        }
+                                                    });
+                                                }
+                                            }
+                                        }).start();
                                     }
-                                }).start();
-                            }
 
-                            @Override
-                            public void onFail(String m) {
-                                mSending = false;
-                                sendBtn.setEnabled(true);
-                                setStatus("人机验证未完成：" + m);
-                            }
-                        });
+                                    @Override
+                                    public void onFail(String m) {
+                                        mSending = false;
+                                        mCaptchaDialog = null;
+                                        if (isDestroyed || getActivity() == null) {
+                                            return;
+                                        }
+                                        if (sendBtn != null) {
+                                            sendBtn.setEnabled(true);
+                                        }
+                                        setStatus("人机验证未完成：" + m);
+                                    }
+                                });
                     }
                 });
             }
         }).start();
     }
 
-    private void smsSentUi() {
+    private void smsSentUi(final String captchaKey) {
+        sCaptchaKey = captchaKey == null ? "" : captchaKey;
+        sNextSmsAllowedAtMs = System.currentTimeMillis() + 60 * 1000L;
         mUi.post(new Runnable() {
             @Override
             public void run() {
@@ -285,69 +324,94 @@ public class SmsLoginFragment extends Fragment {
     }
 
     private void startSmsCountdown() {
-        sendBtn.setEnabled(false);
-        final int[] left = {60};
-        final Runnable tick = new Runnable() {
+        if (mUi == null || sendBtn == null) {
+            return;
+        }
+        if (mCountdownTick != null) {
+            mUi.removeCallbacks(mCountdownTick);
+        }
+        mCountdownTick = new Runnable() {
             @Override
             public void run() {
-                if (isDestroyed || getActivity() == null) {
+                if (isDestroyed || getActivity() == null || sendBtn == null) {
                     return;
                 }
-                if (left[0] <= 0) {
+                long remainMs = sNextSmsAllowedAtMs - System.currentTimeMillis();
+                if (remainMs <= 0) {
                     sendBtn.setText(R.string.login_sms_send);
                     sendBtn.setEnabled(true);
                     return;
                 }
-                sendBtn.setText(left[0] + "s 后重发");
-                left[0]--;
+                int leftSec = (int) ((remainMs + 999) / 1000);
+                sendBtn.setText(leftSec + "s 后重发");
+                sendBtn.setEnabled(false);
                 mUi.postDelayed(this, 1000);
             }
         };
-        mUi.post(tick);
+        mUi.post(mCountdownTick);
     }
 
     // ===== 验证码登录 =====
 
-    private void loginBySmsApp(final String tel, final String code, final String area) {
+    private void loginBySmsApp(final String tel, final String code, final String area,
+                               final String captchaKey) {
         setStatus("正在登录…");
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final LoginApi.LoginResult r = LoginApi.loginBySms(tel, area, code, mCaptchaKey);
+                final LoginApi.LoginResult r = LoginApi.loginBySms(tel, area, code, captchaKey);
                 if (!r.ok) {
                     final String m = "(" + r.code + ") " + r.message;
                     mUi.post(new Runnable() {
                         @Override
                         public void run() {
+                            mLoggingIn = false;
+                            if (isDestroyed || getActivity() == null) {
+                                return;
+                            }
+                            if (loginBtn != null) {
+                                loginBtn.setEnabled(true);
+                            }
                             setStatus("登录失败 " + m);
                         }
                     });
                     return;
                 }
-                if (r.cookieString != null && r.cookieString.length() > 0) {
-                    LoginApi.storeLoginCookies(r.cookieString);
-                }
-                String ck = NetWorkUtil.getCookieString();
-                if (ck == null || ck.length() == 0) {
-                    ck = SharedPreferencesUtil.getString(SharedPreferencesUtil.cookies, "");
-                }
-                final String cookie = ck == null ? "" : ck;
+                // 只校验本次响应返回的凭证，绝不回退到本地旧账号 Cookie 误判成功
+                final String cookie = r.cookieString == null ? "" : r.cookieString.trim();
                 mUi.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isDestroyed || getActivity() == null) {
+                            mLoggingIn = false;
+                            return;
+                        }
                         if (LoginHelper.hasValidCookie(cookie)) {
                             setStatus("登录成功，正在校验…");
                             LoginHelper.verifyThenSave(getActivity(), cookie, new LoginHelper.Callback() {
                                 @Override
                                 public void onResult(boolean ok, String msg) {
+                                    if (isDestroyed || getActivity() == null) {
+                                        mLoggingIn = false;
+                                        return;
+                                    }
                                     if (ok) {
+                                        mLoggingIn = false;
                                         onLoginSuccess();
                                     } else {
+                                        mLoggingIn = false;
+                                        if (loginBtn != null) {
+                                            loginBtn.setEnabled(true);
+                                        }
                                         setStatus(msg);
                                     }
                                 }
                             });
                         } else {
+                            mLoggingIn = false;
+                            if (loginBtn != null) {
+                                loginBtn.setEnabled(true);
+                            }
                             setStatus("登录成功但未获取到凭证，请重试或改用扫码登录");
                         }
                     }
@@ -397,7 +461,11 @@ public class SmsLoginFragment extends Fragment {
                 .setSingleChoiceItems(items, checked, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
-                        mArea = AREA_CODES[which][0];
+                        String newArea = AREA_CODES[which][0];
+                        if (!mArea.equals(newArea)) {
+                            mArea = newArea;
+                            sCaptchaKey = "";
+                        }
                         SharedPreferencesUtil.putString(KEY_AREA, mArea);
                         if (ccText != null) {
                             ccText.setText("+" + mArea);
@@ -468,9 +536,13 @@ public class SmsLoginFragment extends Fragment {
             applyNavHighlight();
         } else {
             View v = mNavViews.get(mNavIndex);
+            if (v == null) {
+                return true;
+            }
             if (v instanceof EditText) {
                 v.requestFocus();
-            } else if (v != null) {
+            } else if (v.isEnabled()) {
+                // performClick 不检查 disabled 状态，倒计时/发送中必须在这里拦截
                 v.performClick();
             }
         }
