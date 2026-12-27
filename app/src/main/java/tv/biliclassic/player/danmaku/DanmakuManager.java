@@ -448,6 +448,9 @@ public class DanmakuManager {
     private void initSimpleEngine() {
         mSimpleEngine = new SimpleDanmakuEngine(mActivity);
         mSimpleEngine.setScaleTextSize(getSavedTextSize());
+        // 初始化时同步持久化的弹幕开关和速度倍率，避免关闭弹幕重启后简易引擎仍开播
+        mSimpleEngine.setEnabled(mEnabled);
+        mSimpleEngine.setScrollSpeedFactor(SharedPreferencesUtil.getFloat(KEY_SPEED, 1.0f));
         mContainer.removeAllViews();
         boolean gpuBenchmark = isIndependentGlesBenchmark();
         String mode = gpuBenchmark ? "surface" : resolveRenderMode();
@@ -945,7 +948,7 @@ public class DanmakuManager {
 
     private void updateVisibility() {
         if (mSimpleEngine != null) {
-            if (mEnabled != mSimpleEngine.isEnabled()) mSimpleEngine.toggleVisibility();
+            mSimpleEngine.setEnabled(mEnabled);
         } else if (mDanmakuView != null) {
             if (mEnabled) mDanmakuView.show(); else mDanmakuView.hide();
         }
@@ -1709,13 +1712,21 @@ public class DanmakuManager {
         sb.setProgress(nearest);
         if (labelView != null) labelView.setText(formatLevel(levels[nearest], fmt));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            private boolean mTouchTracking;
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (labelView != null) {
                     labelView.setText(formatLevel(levels[progress], fmt));
                 }
+                // 遥控器/键盘方向键调节只触发 onProgressChanged，不走 onStopTrackingTouch
+                if (fromUser && !mTouchTracking) {
+                    callback.onChanged(levels[progress]);
+                }
             }
-            public void onStartTrackingTouch(SeekBar seekBar) {}
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                mTouchTracking = true;
+            }
             public void onStopTrackingTouch(SeekBar seekBar) {
+                mTouchTracking = false;
                 callback.onChanged(levels[seekBar.getProgress()]);
             }
         });

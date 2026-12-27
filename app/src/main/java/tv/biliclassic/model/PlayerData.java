@@ -29,6 +29,9 @@ public class PlayerData implements Serializable {
     public String audioUrl = "";
     public String danmakuUrl = "";
     public int qn = -1;
+    // 是否为调用方明确指定的目标画质（手动切画质/切分P沿用当前画质）。
+    // false 时高清试看走默认策略：挑不高于 4K 的最高档。
+    public boolean hdTrialExactQn = false;
     public String[] qnStrList;
     public int[] qnValueList;
     public long aid;
