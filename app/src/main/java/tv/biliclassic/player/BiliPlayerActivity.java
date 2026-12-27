@@ -2527,6 +2527,7 @@ public class BiliPlayerActivity extends Activity implements
                     playerData.aid = mAid;
                     playerData.cid = mCid;
                     playerData.qn = effectiveQn;
+                    playerData.hdTrialExactQn = true;
                     playerData.timeStamp = 0;
 
                     PlayerApi.getVideo(playerData, false);
@@ -2618,6 +2619,7 @@ public class BiliPlayerActivity extends Activity implements
                     playerData.aid = mAid;
                     playerData.cid = newCid;
                     playerData.qn = mCurrentQn;
+                    playerData.hdTrialExactQn = true;
                     playerData.timeStamp = 0;
 
                     PlayerApi.getVideo(playerData, false);
@@ -6801,13 +6803,17 @@ mDashTsSeekThread = null;
             }
             updateTopBarForOrientation();
             restartProgressUpdates();
-            // onConfigurationChanged 发生在新窗口尺寸完成布局之前。立即计算时
-            // 仍可能拿到旋转前的 video_container 尺寸，SurfaceView 会因此保持
-            // 旧的宽高；等一次布局完成后再按新方向重算。
-            if (videoView != null) {
-                videoView.post(new Runnable() {
+            // onConfigurationChanged 发生在新窗口尺寸完成布局之前。View.post 只排进
+            // 普通消息队列，不保证晚于第一次布局；改为等容器下一次全局布局完成后再重算。
+            final View layoutTarget = findViewById(R.id.video_container) != null
+                    ? findViewById(R.id.video_container) : videoView;
+            if (layoutTarget != null) {
+                layoutTarget.getViewTreeObserver().addOnGlobalLayoutListener(
+                        new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
                     @Override
-                    public void run() {
+                    public void onGlobalLayout() {
+                        android.view.ViewTreeObserver obs = layoutTarget.getViewTreeObserver();
+                        if (obs.isAlive()) obs.removeGlobalOnLayoutListener(this);
                         if (isPrepared && !isFinishing()) refreshVideoLayout();
                     }
                 });
