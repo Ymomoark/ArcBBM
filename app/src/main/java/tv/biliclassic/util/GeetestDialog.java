@@ -58,16 +58,28 @@ public class GeetestDialog {
         mCallback = cb;
     }
 
-    /** 弹出人机验证；gt/challenge 来自 /x/passport-login/captcha */
-    public static void show(final Activity act, final String gt, final String challenge, final Callback cb) {
-        if (act == null || gt == null || gt.length() == 0 || challenge == null || challenge.length() == 0) {
+    /** 弹出人机验证；返回实例供调用方在 Fragment 销毁时主动释放 */
+    public static GeetestDialog show(final Activity act, final String gt, final String challenge,
+                                     final Callback cb) {
+        if (act == null || act.isFinishing() || gt == null || gt.length() == 0
+                || challenge == null || challenge.length() == 0) {
             if (cb != null) {
                 cb.onFail("人机验证参数为空");
             }
-            return;
+            return null;
         }
         final GeetestDialog d = new GeetestDialog(act, gt, challenge, cb);
         d.loadConfigThenShow();
+        return d;
+    }
+
+    /** 调用方退出/销毁时主动关闭：只释放弹窗和 WebView，不再回调 onFail */
+    public void dismiss() {
+        if (mFinished) {
+            return;
+        }
+        mFinished = true;
+        releaseDialog();
     }
 
     private void loadConfigThenShow() {
@@ -126,10 +138,11 @@ public class GeetestDialog {
                 mUi.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (mFinished) {
+                            return;
+                        }
                         if (cfg == null) {
-                            if (mCallback != null) {
-                                mCallback.onFail(error == null ? "人机验证初始化失败" : error);
-                            }
+                            finish(null, error == null ? "人机验证初始化失败" : error);
                             return;
                         }
                         showWebView(cfg);
@@ -140,6 +153,9 @@ public class GeetestDialog {
     }
 
     private void showWebView(final String configJson) {
+        if (mFinished || mAct == null || mAct.isFinishing()) {
+            return;
+        }
         try {
             FrameLayout root = new FrameLayout(mAct);
             root.setBackgroundColor(0xFFFFFFFF);
@@ -229,11 +245,16 @@ public class GeetestDialog {
             mDialog = new Dialog(mAct, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
             mDialog.setContentView(root);
             mDialog.setCanceledOnTouchOutside(false);
+            // 遥控器/手机 BACK 键取消弹窗时必须走 onFail 回调，否则外层 mSending 永久卡死
+            mDialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                @Override
+                public void onCancel(android.content.DialogInterface dialog) {
+                    finish(null, "已取消人机验证");
+                }
+            });
             mDialog.show();
         } catch (Throwable e) {
-            if (mCallback != null) {
-                mCallback.onFail("人机验证弹窗失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-            }
+            finish(null, "人机验证弹窗失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
         }
     }
 
@@ -270,17 +291,14 @@ public class GeetestDialog {
         }
     }
 
-    private void finish(String[] result, String err) {
-        if (mFinished) {
-            return;
-        }
-        mFinished = true;
+    private void releaseDialog() {
         try {
             if (mDialog != null && mDialog.isShowing()) {
                 mDialog.dismiss();
             }
         } catch (Throwable ignored) {
         }
+        mDialog = null;
         try {
             if (mWeb != null) {
                 mWeb.destroy();
@@ -288,6 +306,14 @@ public class GeetestDialog {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private void finish(String[] result, String err) {
+        if (mFinished) {
+            return;
+        }
+        mFinished = true;
+        releaseDialog();
         if (mCallback == null) {
             return;
         }

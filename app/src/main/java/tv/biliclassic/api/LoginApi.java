@@ -288,20 +288,19 @@ public class LoginApi {
             JSONObject j = postForm(URL_SMS_SEND, appSign(p), appHeaders());
             r.code = j.optInt("code", -1);
             r.message = j.optString("message", "");
-            if (r.code == 0) {
-                r.ok = true;
-                JSONObject d = j.optJSONObject("data");
-                if (d != null) {
-                    r.captchaKey = d.optString("captcha_key", "");
-                    r.recaptchaUrl = d.optString("recaptcha_url", "");
-                }
-                return r;
-            }
-            // -105：需要人机验证（app 场景 gt → 滑动验证）
             JSONObject d = j.optJSONObject("data");
             if (d != null) {
+                r.captchaKey = d.optString("captcha_key", "");
                 r.recaptchaUrl = d.optString("recaptcha_url", "");
             }
+            // code=0 且 recaptcha_url 为空、拿到 captcha_key 才算发送成功；
+            // code=0 但带 recaptcha_url 表示仍需人机验证（对齐 PiliPlus 判断）
+            if (r.code == 0 && r.recaptchaUrl.length() == 0
+                    && r.captchaKey.length() > 0) {
+                r.ok = true;
+                return r;
+            }
+            // -105 或 code=0 但要求补人机验证：从 recaptcha_url 解析注册参数
             if (r.recaptchaUrl.length() > 0) {
                 fillGeeFromUrl(r, r.recaptchaUrl);
             }
@@ -358,50 +357,74 @@ public class LoginApi {
         }
     }
 
-    /** Web 场景极验参数（gt 有 Web 配置，滑块能渲染） */
-    public static SendResult webCaptcha() {
-        SendResult r = new SendResult();
-        try {
-            String resp = tv.biliclassic.util.NetWorkUtil.get(
-                    "https://passport.bilibili.com/x/passport-login/captcha?source=main_web");
-            JSONObject j = new JSONObject(resp);
-            r.code = j.optInt("code", -1);
-            JSONObject d = j.optJSONObject("data");
-            if (d != null) {
-                JSONObject g = d.optJSONObject("geetest");
-                if (g != null) {
-                    r.geeGt = g.optString("gt", "");
-                    r.geeChallenge = g.optString("challenge", "");
-                }
-                r.recaptchaToken = d.optString("token", "");
-            }
-        } catch (Throwable e) {
-            r.code = -1;
-            r.message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-        }
-        return r;
-    }
-
-    /** POST /x/safecenter/captcha/pre 取极验参数（app 场景，滑动验证） */
+    /**
+     * POST /x/safecenter/captcha/pre 取三代极验参数（滑动验证）。
+     * 注意：不能带 App buvid / app-key 请求头、不能带 Cookie、不能做 App 签名，
+     * 否则服务端会下发 geetest4 的 ID，交给三代 gettype.php 必报 error_34。
+     */
     public static SendResult preCapture() {
         SendResult r = new SendResult();
+        HttpURLConnection conn = null;
         try {
-            LinkedHashMap<String, String> p = new LinkedHashMap<String, String>();
-            p.put("disable_rcmd", "0");
-            JSONObject j = postForm(URL_PRE_CAPTCHA, appSign(p), appHeaders());
+            conn = (HttpURLConnection) new URL(URL_PRE_CAPTCHA).openConnection();
+            NetWorkUtil.applySSLCompat(conn, URL_PRE_CAPTCHA);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setUseCaches(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("User-Agent", NetWorkUtil.USER_AGENT_WEB);
+            conn.setRequestProperty("Content-Type",
+                    "application/x-www-form-urlencoded; charset=utf-8");
+            conn.setRequestProperty("Referer", "https://passport.bilibili.com/");
+            byte[] body = "disable_rcmd=0".getBytes("UTF-8");
+            OutputStream os = conn.getOutputStream();
+            os.write(body);
+            os.flush();
+            os.close();
+            InputStream is;
+            try {
+                is = conn.getInputStream();
+            } catch (Throwable e) {
+                is = conn.getErrorStream();
+            }
+            StringBuilder sb = new StringBuilder();
+            if (is != null) {
+                try {
+                    byte[] buf = new byte[1024];
+                    int n;
+                    while ((n = is.read(buf)) > 0) {
+                        sb.append(new String(buf, 0, n, "UTF-8"));
+                    }
+                } finally {
+                    is.close();
+                }
+            }
+            JSONObject j = new JSONObject(sb.length() == 0 ? "{}" : sb.toString());
             r.code = j.optInt("code", -1);
             r.message = j.optString("message", "");
-            if (r.code == 0) {
-                JSONObject d = j.optJSONObject("data");
-                if (d != null) {
+            JSONObject d = j.optJSONObject("data");
+            if (r.code == 0 && d != null) {
+                String recaptchaType = d.optString("recaptcha_type", "");
+                // 只接受三代 geetest；显式返回 geetest4 等类型时不送进三代渲染器
+                if (recaptchaType.length() == 0 || "geetest".equals(recaptchaType)) {
                     r.geeGt = d.optString("gee_gt", "");
                     r.geeChallenge = d.optString("gee_challenge", "");
                     r.recaptchaToken = d.optString("recaptcha_token", "");
+                } else {
+                    r.message = "不支持的验证类型 " + recaptchaType;
                 }
             }
         } catch (Throwable e) {
             r.code = -1;
             r.message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignored) {
+                }
+            }
         }
         return r;
     }
@@ -610,11 +633,6 @@ public class LoginApi {
 
     /** AppSign：加 appkey/ts → 按 key 字典序排序 → k=v&... + appsec → md5 */
     public static LinkedHashMap<String, String> appSign(LinkedHashMap<String, String> params) {
-        return appSign(params, true);
-    }
-
-    private static LinkedHashMap<String, String> appSign(LinkedHashMap<String, String> params,
-                                                        boolean encodeValues) {
         params.put("appkey", APP_KEY);
         params.put("ts", String.valueOf(System.currentTimeMillis() / 1000));
         TreeMap<String, String> sorted = new TreeMap<String, String>(params);
@@ -625,7 +643,7 @@ public class LoginApi {
             }
             sb.append(urlEncode(e.getKey()));
             sb.append('=');
-            sb.append(encodeValues ? urlEncode(e.getValue()) : (e.getValue() == null ? "" : e.getValue()));
+            sb.append(urlEncode(e.getValue()));
         }
         params.put("sign", md5Hex(sb.toString() + APP_SEC));
         return params;
@@ -732,70 +750,84 @@ public class LoginApi {
             body.append(urlEncode(e.getKey())).append('=').append(urlEncode(e.getValue()));
         }
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        NetWorkUtil.applySSLCompat(conn, url);
-        conn.setRequestMethod("POST");
-        conn.setDoOutput(true);
-        conn.setUseCaches(false);
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(15000);
-        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
-        if (headers != null) {
-            for (int i = 0; i + 1 < headers.size(); i += 2) {
-                conn.setRequestProperty(headers.get(i), headers.get(i + 1));
-            }
-        }
-        String ck = NetWorkUtil.getCookieString();
-        if (ck != null && ck.length() > 0) {
-            conn.setRequestProperty("Cookie", ck);
-        }
-        OutputStream os = conn.getOutputStream();
-        os.write(body.toString().getBytes("UTF-8"));
-        os.flush();
-        os.close();
-        InputStream is;
         try {
-            is = conn.getInputStream();
-        } catch (Throwable e) {
-            is = conn.getErrorStream();
-        }
-        StringBuilder sb = new StringBuilder();
-        if (is != null) {
-            byte[] buf = new byte[1024];
-            int n;
-            while ((n = is.read(buf)) > 0) {
-                sb.append(new String(buf, 0, n, "UTF-8"));
+            NetWorkUtil.applySSLCompat(conn, url);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setUseCaches(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
+            if (headers != null) {
+                for (int i = 0; i + 1 < headers.size(); i += 2) {
+                    conn.setRequestProperty(headers.get(i), headers.get(i + 1));
+                }
             }
-            is.close();
+            String ck = NetWorkUtil.getCookieString();
+            if (ck != null && ck.length() > 0) {
+                conn.setRequestProperty("Cookie", ck);
+            }
+            OutputStream os = conn.getOutputStream();
+            os.write(body.toString().getBytes("UTF-8"));
+            os.flush();
+            os.close();
+            InputStream is;
+            try {
+                is = conn.getInputStream();
+            } catch (Throwable e) {
+                is = conn.getErrorStream();
+            }
+            StringBuilder sb = new StringBuilder();
+            if (is != null) {
+                try {
+                    byte[] buf = new byte[1024];
+                    int n;
+                    while ((n = is.read(buf)) > 0) {
+                        sb.append(new String(buf, 0, n, "UTF-8"));
+                    }
+                } finally {
+                    is.close();
+                }
+            }
+            storeSetCookies(conn);
+            String text = sb.toString();
+            return new JSONObject(text.length() == 0 ? "{}" : text);
+        } finally {
+            conn.disconnect();
         }
-        storeSetCookies(conn);
-        String text = sb.toString();
-        return new JSONObject(text.length() == 0 ? "{}" : text);
     }
 
     private static JSONObject get(String url, List<String> headers) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        NetWorkUtil.applySSLCompat(conn, url);
-        conn.setRequestMethod("GET");
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(15000);
-        if (headers != null) {
-            for (int i = 0; i + 1 < headers.size(); i += 2) {
-                conn.setRequestProperty(headers.get(i), headers.get(i + 1));
+        try {
+            NetWorkUtil.applySSLCompat(conn, url);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            if (headers != null) {
+                for (int i = 0; i + 1 < headers.size(); i += 2) {
+                    conn.setRequestProperty(headers.get(i), headers.get(i + 1));
+                }
             }
+            String ck = NetWorkUtil.getCookieString();
+            if (ck != null && ck.length() > 0) {
+                conn.setRequestProperty("Cookie", ck);
+            }
+            InputStream is = conn.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            try {
+                byte[] buf = new byte[1024];
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    sb.append(new String(buf, 0, n, "UTF-8"));
+                }
+            } finally {
+                is.close();
+            }
+            return new JSONObject(sb.toString());
+        } finally {
+            conn.disconnect();
         }
-        String ck = NetWorkUtil.getCookieString();
-        if (ck != null && ck.length() > 0) {
-            conn.setRequestProperty("Cookie", ck);
-        }
-        InputStream is = conn.getInputStream();
-        StringBuilder sb = new StringBuilder();
-        byte[] buf = new byte[1024];
-        int n;
-        while ((n = is.read(buf)) > 0) {
-            sb.append(new String(buf, 0, n, "UTF-8"));
-        }
-        is.close();
-        return new JSONObject(sb.toString());
     }
 
     /** 收集 Set-Cookie 并合并落库（登录凭证可能直接来自 Set-Cookie） */
