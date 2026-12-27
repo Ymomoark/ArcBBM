@@ -56,7 +56,9 @@ public final class HdTrialApi {
             String accessKey = SharedPreferencesUtil.getString("access_key", "");
             if (accessKey == null || accessKey.length() == 0) return false;
 
-            byte[] reply = callGrpc(accessKey, playerData.aid, playerData.cid);
+            int reqQn = playerData.hdTrialExactQn && playerData.qn > 0
+                    ? playerData.qn : 120;
+            byte[] reply = callGrpc(accessKey, playerData.aid, playerData.cid, reqQn);
             if (reply == null) return false;
             return fillFromReply(playerData, reply);
         } catch (Throwable t) {
@@ -67,14 +69,16 @@ public final class HdTrialApi {
 
     // ---------- gRPC ----------
 
-    private static byte[] callGrpc(String accessKey, long aid, long cid) throws IOException {
-        // VideoVod: aid=1 cid=2 qn=3 fnval=5 force_host=7 prefer_codec_type=9 is_need_trial=11
+    private static byte[] callGrpc(String accessKey, long aid, long cid, int reqQn) throws IOException {
+        // VideoVod: aid=1 cid=2 qn=3 fnval=5 force_host=7 fourk=8 prefer_codec_type=9 is_need_trial=11
         ByteArrayOutputStream vod = new ByteArrayOutputStream();
         writeVarintField(vod, 1, aid);
         writeVarintField(vod, 2, cid);
-        writeVarintField(vod, 3, 80);
+        writeVarintField(vod, 3, reqQn);
         writeVarintField(vod, 5, 4048);
         writeVarintField(vod, 7, 2);
+        // 与普通 playurl 的 fourk=1 一样，不带 fourk=true 服务端可能不下发 4K 档
+        writeVarintField(vod, 8, 1);
         int codec = tv.biliclassic.SettingsActivity.getDashCodec() == 1 ? 2 : 1;
         writeVarintField(vod, 9, codec);
         writeVarintField(vod, 11, 1);
@@ -193,7 +197,9 @@ public final class HdTrialApi {
         }
         if (audioUrl.length() == 0) return false;
 
-        int target = playerData.qn > 80 ? playerData.qn : 120;
+        // 手动切画质/切分P按指定档位取（含 720P/1080P 等 <=80 的档）；初始默认挑不高于 4K 的最高档
+        int target = playerData.hdTrialExactQn && playerData.qn > 0
+                ? playerData.qn : 120;
         boolean preferHevc = tv.biliclassic.SettingsActivity.getDashCodec() == 1;
         StreamEntry best = null;
         for (StreamEntry e : streams) {

@@ -66,9 +66,9 @@ public class PlayerApi {
     private static String buildCacheKey(PlayerData playerData, boolean forceDash) {
         int streamFormat = playerData.type == PlayerData.TYPE_VIDEO
                 ? (forceDash ? 16 : tv.biliclassic.SettingsActivity.getPlayStreamFormat()) : 1;
+        // sUrlCache 只存普通 Web 取流结果，不混存试看地址，故无需拼 trial 后缀
         return playerData.aid + "_" + playerData.cid + "_" + playerData.qn + "_" + playerData.type + "_" + streamFormat
-                + "_" + tv.biliclassic.SettingsActivity.getVideoCdnHost()
-                + "_" + (HdTrialApi.isEnabled() ? "trial" : "web");
+                + "_" + tv.biliclassic.SettingsActivity.getVideoCdnHost();
     }
 
     /**
@@ -291,6 +291,14 @@ public class PlayerApi {
             return;
         }
 
+        // 高清试看（隐藏功能）：放在普通缓存命中之前先尝试，避免纯音频预取或上次回退
+        // 写入的普通 DASH 地址挡住试看；试看结果本身不写入 sUrlCache，失败再走下面普通缓存/Web 取流。
+        if (!download && !forceDash && playerData.type == PlayerData.TYPE_VIDEO
+                && tv.biliclassic.SettingsActivity.getPlayStreamFormat() == 16
+                && HdTrialApi.tryFill(playerData)) {
+            return;
+        }
+
         String cacheKey = buildCacheKey(playerData, forceDash);
         if (!download) {
             CachedUrl cached;
@@ -312,13 +320,6 @@ public class PlayerApi {
                 playerData.timeStamp = System.currentTimeMillis();
                 return;
             }
-        }
-
-        // 高清试看（隐藏功能）：成功直接用，失败走下面普通 Web 取流
-        if (!download && !forceDash && playerData.type == PlayerData.TYPE_VIDEO
-                && tv.biliclassic.SettingsActivity.getPlayStreamFormat() == 16
-                && HdTrialApi.tryFill(playerData)) {
-            return;
         }
 
         playerData.timeStamp = System.currentTimeMillis();
