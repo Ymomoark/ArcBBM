@@ -71,9 +71,9 @@ public class CrashReportActivity extends BaseActivity {
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
         shareIntent.putExtra(Intent.EXTRA_TEXT,
-                "BiliClassic 崩溃日志：\n\n" + info + "\n\n" +
+                "ArcBBM 崩溃日志：\n\n" + info + "\n\n" +
                         "——————\n" +
-                        "来自BiliClassic - 支持安卓1.0+的B站客户端");
+                        "来自 ArcBBM（基于 BiliClassic） - 支持安卓1.0+的B站客户端");
         startActivity(Intent.createChooser(shareIntent, "分享崩溃日志"));
     }
 }

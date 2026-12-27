@@ -407,7 +407,14 @@ public class MainActivity extends BaseActivity {
     /**
      * 检查并显示公告
      */
+    private static final boolean ENABLE_UPSTREAM_ANNOUNCEMENT = false;
+
     private void checkAnnouncement() {
+        // ArcBBM 不自动拉取或弹出上游作者公告，版本通知统一走自有 version.json；
+        // 保留 AnnouncementUtil 代码，避免误改其余引用。
+        if (!ENABLE_UPSTREAM_ANNOUNCEMENT) {
+            return;
+        }
         mHandler.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -465,17 +472,33 @@ public class MainActivity extends BaseActivity {
     private void handleUpdateCheckResult(String versionJson) {
         try {
             JSONObject json = new JSONObject(versionJson);
+            // version.json 为 versions 分支嵌套格式时，取当前大版本分支（如 0.5）的对象读取，
+            // 并尊重分支 enabled；同时兼容旧的扁平格式。
+            JSONObject release = json;
+            JSONObject versions = json.optJSONObject("versions");
+            if (versions != null) {
+                release = versions.optJSONObject(UpdateUtil.getCurrentMajor());
+                if (release == null) {
+                    java.util.Iterator it = versions.keys();
+                    if (it.hasNext()) {
+                        release = versions.optJSONObject(String.valueOf(it.next()));
+                    }
+                }
+                if (release == null || !release.optBoolean("enabled", true)) {
+                    return;
+                }
+            }
 
-            int latestVersionCode = json.optInt("version_code", 0);
-            String latestVersionName = json.optString("version", "");
+            int latestVersionCode = release.optInt("version_code", 0);
+            String latestVersionName = release.optString("version", release.optString("latest", ""));
             tv.biliclassic.util.UpdatePackage updatePackage =
-                    tv.biliclassic.util.UpdatePackage.select(json);
-            boolean forceUpdate = json.optBoolean("force_update", false);
-            int minSdk = json.optInt("min_sdk", 0);
+                    tv.biliclassic.util.UpdatePackage.select(release);
+            boolean forceUpdate = release.optBoolean("force_update", false);
+            int minSdk = release.optInt("min_sdk", 0);
 
             String changelog = "";
             try {
-                org.json.JSONArray changelogArray = json.optJSONArray("changelog");
+                org.json.JSONArray changelogArray = release.optJSONArray("changelog");
                 if (changelogArray != null && changelogArray.length() > 0) {
                     StringBuilder logBuilder = new StringBuilder();
                     for (int i = 0; i < changelogArray.length(); i++) {
@@ -487,7 +510,7 @@ public class MainActivity extends BaseActivity {
                     changelog = logBuilder.toString();
                 }
             } catch (Exception e) {
-                changelog = json.optString("changelog", "");
+                changelog = release.optString("changelog", "");
             }
 
             boolean hasUpdate = false;

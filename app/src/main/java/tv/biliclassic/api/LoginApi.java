@@ -51,6 +51,8 @@ import tv.biliclassic.util.QRCodeUtil;
 public class LoginApi {
 
     private static String oauthKey = "";
+    // 当前线程最近一次 postForm 响应收集到的 Set-Cookie 键值对（仅本次请求，不混入本地旧 Cookie）
+    private static final ThreadLocal<String> sLastSetCookiePairs = new ThreadLocal<String>();
 
     /**
      * 获取登录二维码
@@ -582,6 +584,21 @@ public class LoginApi {
                     }
                 }
             }
+            // 合并本次登录响应 Set-Cookie 里的凭证（只补 cookie_info 未给出的项，
+            // 绝不回读本地旧账号 Cookie，避免误判登录成功或串号）
+            String setPairs = sLastSetCookiePairs.get();
+            if (setPairs != null && setPairs.length() > 0) {
+                String[] pairs = setPairs.split("; ");
+                for (int i = 0; i < pairs.length; i++) {
+                    int eq = pairs[i].indexOf('=');
+                    if (eq <= 0) continue;
+                    String n = pairs[i].substring(0, eq);
+                    if (sb.indexOf(n + "=") < 0) {
+                        if (sb.length() > 0) sb.append("; ");
+                        sb.append(pairs[i]);
+                    }
+                }
+            }
             r.cookieString = sb.toString();
             // 顺便保存 access_token（高清试看等 App 接口需要）
             try {
@@ -843,6 +860,7 @@ public class LoginApi {
     private static JSONObject postForm(String url, LinkedHashMap<String, String> params,
                                        List<String> headers, boolean attachCookie)
             throws Exception {
+        sLastSetCookiePairs.set(null);
         StringBuilder body = new StringBuilder();
         for (Map.Entry<String, String> e : params.entrySet()) {
             if (body.length() > 0) {
@@ -957,6 +975,7 @@ public class LoginApi {
                 }
             }
             String sc = sb.toString();
+            sLastSetCookiePairs.set(sc);
             if (sc.length() > 0) {
                 NetWorkUtil.setCookieString(sc);
                 SharedPreferencesUtil.putString(SharedPreferencesUtil.cookies, NetWorkUtil.getCookieString());

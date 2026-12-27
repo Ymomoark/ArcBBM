@@ -1,8 +1,20 @@
-﻿# BiliClassic - 安卓1也要看B站！
+# ArcBBM - 安卓1也要看B站！
+
+> **ArcBBM** 是 [AktuelleKamera/BiliClassic](https://github.com/AktuelleKamera/BiliClassic)（哔哩经典）的分支，由 `Ymomoark` 维护（fork 于 2026-12-26）。
+> 上游作者 **AktuelleKamera** 为这个项目的诞生和 Android 1.0+ 适配倾注了大量心血；ArcBBM 在其开源（GPLv3）基础上继续修 bug、打磨界面和适配细节。下方保留了上游 README 中详细、俏皮的原文说明，并在对应位置补充了 ArcBBM 的改动与说明。
 
 <img width="1366" height="768" alt="Android 1" src="https://github.com/user-attachments/assets/0dc69bce-f9e5-4bb6-8d15-d66c3044d342" />
 
 一个面向各种旧设备的第三方哔哩哔哩客户端项目，支持Android 1.0+、Windows Mobile 5.0+、Windows Phone 7.0+、Mymobile 0.9.3+和webOS 3.0+。致力于还原2013年前后的经典界面与交互体验，让那些过去的经典设备也能重新看上B站的说~
+
+## ArcBBM 快速说明
+
+- **应用名称**：ArcBBM；**包名**：`io.github.ymomoark.arcbbm`，可与上游哔哩经典官方包**并排安装、互不覆盖**。
+- **版本关系**：上游正式版目前仍为 **0.5.2**，上游代码树已推进到 **0.5.3** 开发阶段，作者表示计划年内发布 0.5.3。ArcBBM 首个独立维护版定为 **0.5.4**（`versionCode 5301`），基线基于上游 `0.5.3` 开发树并叠加下方修复，用独立版本号避免与上游 `0.5.3` 混淆，同时高于内测包的 `5300` 以便自动升级。
+- **下载**：<https://github.com/Ymomoark/ArcBBM/releases>（首个版本提供通用五 ABI 包 `ArcBBM-0.5.4.apk`，沿用固定签名，内测包可直接覆盖升级，也可在应用内直接检查更新安装）。
+- **反馈 ArcBBM 问题**：<https://github.com/Ymomoark/ArcBBM/issues>（ArcBBM 的 bug 请不要跑去上游反馈群或上游 Issues 找原作者麻烦哦）。
+- **本仓库分支**：只维护 `android` 主分支（与上游多平台分支表见文末说明）。
+
 ## 免责声明
 
 本应用为第三方开源项目，与哔哩哔哩（上海宽娱数码科技有限公司）无关。
@@ -18,14 +30,21 @@
 
 ## 当前版本
 
-### 0.5.3 (Panther D) 更新
+### ArcBBM 0.5.4
 
-尝试让软件更稳定的说！
+给老古董继续续命的第一版正式维护版：修好横竖屏闪烁和短信登录、理顺弹幕与面板、加上视频 CDN 节点选择、把更新检查切到 ArcBBM 自己的渠道，并停止自动打扰上游公告与上报设备统计。完整更新说明见 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)。
+
+### 上游基线参考
+
+- 上游基线：BiliClassic 0.5.3 开发树（`35d4b73` fork 起点）；上游正式版当前为 `0.5.2`。
+- 主要接口：动态、播放地址、评论、搜索、空间、字幕等统一走 Web Cookie + WBI 签名；登录接口单独走 App 鉴权参数。
 
 ## Android版已实现功能
 
+以下为上游原版功能清单（ArcBBM 全部继承，括号内为 ArcBBM 补充改进）：
+
 - 适配Android 1.0+的IJK V3播放器
-- 扫码登录 / Cookie登录 / 网页登录 / 验证码登录
+- 扫码登录 / Cookie登录 / 网页登录 / 短信验证码登录（**ArcBBM 已重构短信登录接口画像与风控保护**）
 - 视频搜索（支持AV/BV号快捷跳转）
 - 播放历史记录
 - 收藏夹管理
@@ -51,12 +70,48 @@
 - 弹幕渲染方式切换（View / SurfaceView / TextureView / OpenGL ES 2 / OpenGL ES 3）
 - 发布评论和弹幕
 - 内置解码方式选择（系统硬解 / IJK软解 / IJK硬解）
-- 检查更新（多分支版本管理）
+- 检查更新（多分支版本管理；**ArcBBM 走本仓库自有版本配置与 GitHub Release**）
 - 设备信息检测（含各种老设备彩蛋）
 - 崩溃日志收集
 - 彩蛋！
+- 视频 CDN 节点选择（**ArcBBM 新增**：自动 / 阿里 ali / 腾讯 cos / 华为 hw / 08c，切换 UPOS 镜像域名不动签名参数，自动避开 mCDN 特化路径）
+- 弹幕开关持久化、评论左/右滑出方向可选、侧边面板避让虚拟导航键与分档滑杆（**ArcBBM 新增**）
+
+## ArcBBM 已做修复与上游服务说明
+
+### 主要修复与改动
+1. **横竖屏旋转闪烁修复**：Android 会忽略 `activity-alias` 上的 `screenOrientation`，导致手机横屏进设置等页面先横后竖。ArcBBM 将 99 个方向别名改为真实子类 Activity，基础 Activity 默认竖屏，Fragment 启动的页面也经过方向包装；播放中旋转在窗口布局完成后再重排视频尺寸。
+2. **弹幕与面板细节**：
+   - 弹幕开关与简易引擎速度/透明度/同屏密度持久化，重启不重置；
+   - 分档滑杆显示真实数值并支持遥控器/键盘方向键调节；
+   - 简易引擎面板隐藏不适用的合并弹幕行；侧边面板按屏宽加宽并避让右侧虚拟导航键；
+   - 评论面板可选择从左侧或右侧滑出（默认右侧）。
+3. **短信登录重构**：
+   - 上游短信登录代码源自哔哩终端/腕上哔哩魔改，带着平板 HD 画像与混杂请求头，易触发极验 `error_34` 与短信风控；
+   - ArcBBM 对齐官方粉版手机客户端参数画像（参考 Bills / BBSpace 的做法），统一 `preCapture` / `sendSms` / `loginBySms` 的请求签名、设备型号、`login_session_id` 与请求头编码；
+   - 修复极验四代 gt 传给三代渲染器导致的滑块报错、BACK 取消卡死、`1003` 已发码场景误清会话的问题；
+   - 遇到 `86104` 短信通道风控时锁定重试（改手机号/区号解锁），不再反复弹滑块刷风控，提示改用扫码登录或等待冷却。
+4. **更新与应用标识**：包名独立为 `io.github.ymomoark.arcbbm`；更新源指向本仓库 `docs/api/version.json`（jsDelivr / Statically / raw GitHub 三个源，不再查上游更新接口），并修复了首页启动自动更新弹窗读顶层字段导致永不弹窗的问题。应用名称改为 ArcBBM。
+
+### 上游服务与接口去留
+为了让分叉行为和上游作者各自清净，ArcBBM 对指向 `biliclassic.cn` 等上游服务器的接口做了区分处理：
+
+| 接口 / 功能 | 处理方式 | 原因 |
+|------|------|------|
+| 检查更新 / 自动更新 | **只用 ArcBBM 自有源**（`Ymomoark/ArcBBM` 的 `version.json` 与 GitHub Release） | 分叉独立发版，不覆盖成上游包 |
+| 作者公告弹窗（`announcement.json`） | **关闭自动拉取与弹出** | 上游公告面向上游包，避免把上游发布/维护通知弹给 ArcBBM 用户；代码保留备用 |
+| 设备统计自动上报（`device_report.php`） | **默认关闭** | 不再定时向上游服务器上传安装 UUID 与机型统计，减少隐私外传与统计噪声 |
+| 回声洞（查看 / 投稿） | **保留（仅用户主动点击时使用）** | 按需触发、有 1 天缓存与多镜像回退，属于原版彩蛋/社区小功能 |
+| 帮助中心（使用教程列表与文章） | **保留（用户主动进入时使用）** | 内容来自上游维护的帮助文档，对老设备用户仍有参考价值 |
+| 番剧时间表 / 新番专题（`schedule*.json` / `newanim*.json`） | **保留** | 番剧相关页面实际数据接口，B 站原接口变动时由上游适配维护 |
+| 老格式转码服务（主转换节点、`convert.biliclassic.cn` 等） | **保留** | “清朝格式转码”核心能力依赖上游转换服务，老设备看新视频离不开 |
+| 协议文本（`agreement.json`）、首页轮播图 | **保留** | 初次设置协议说明与首页轮播展示，失败均有原有容错 |
+
+感谢上游作者继续维护上述公共接口。若未来上游停止其中某项服务，对应附加页面/转换能力会受影响，但视频搜索与播放主链路仍直连 B 站官方接口。
 
 ## 怎么做的？
+
+以下为上游技术栈说明（ArcBBM 完全沿用同一构建方式）：
 
 - 目前使用Android Studio 2.3.2，其实只是用顺手了（笑）
 - Gradle版本在0.5.3之前为3.3，目前使用的是Gradle 4.6
@@ -67,6 +122,15 @@
 - 使用经深度魔改的IJKPlayer，支持DASH与安卓1.0
 - 经过修改的DanmakuFlameMaster库
 - 独家魔改support-v4库，支持安卓1.0
+
+### 自行编译说明（ArcBBM）
+- 源码层为 Java 7（请勿改用 Java 8+ 语法），`compileSdk 29` / `buildToolsVersion 25.0.0`。
+- 本地命令行构建需要 **JDK 8**（AGP 2.3.2 / Gradle 4.6 无法在 JDK 17 上运行 Gradle；但下载/执行新版 `sdkmanager` 装 SDK 包时用 JDK 17 更方便，CI 就是这么干的）：
+  ```bash
+  JAVA_HOME=/path/to/jdk8 ANDROID_HOME=/path/to/sdk bash ./gradlew --no-daemon :app:assembleDebug
+  ```
+- 仓库内置固定 debug 签名（`app/debug.keystore.b64`），因此本地编译和 CI 产出的 APK 签名一致，可直接互相覆盖安装。
+- 一键发版（ArcBBM 当前采用与 CI 相同的固定签名包，保证现有测试机无缝升级）：在 GitHub 创建并推送 `v*` 标签（例如 `v0.5.4`）即可自动触发 `release.yml` 构建、按 APK 内真实版本号重命名为 `ArcBBM-<版本>.apk` 并发布 GitHub Release；也可在 Actions 页面手动运行 `Release APK` 工作流并填入已有标签名。正式发布密钥与混淆 `release` 包留待后续单独规划。
 
 ## 弹幕引擎
 
@@ -146,6 +210,8 @@ BT-5弹幕引擎为本项目原创，为armeabi设备设计。通过预渲染Bit
 
 ## 兼容性说明
 
+> ArcBBM 仓库只包含 Android 客户端代码；下面 webOS / WM / WP / Mymobile 部分保留自上游项目原文，供了解同一作者的跨平台生态参考。
+
 本项目的目标设备是2011年前后的移动设备，包括但不限于：
 
 ### 配置要求
@@ -214,11 +280,23 @@ BT-5弹幕引擎为本项目原创，为armeabi设备设计。通过预渲染Bit
 
 ## 本项目是如何出现的？
 
+> 以下为上游作者 **AktuelleKamera** 的原文自述，原文保留。ArcBBM 是在这份热爱之上继续折腾的 fork 分支。
+
 开发者本人是个怀旧狂，非常喜欢大约2014年左右的B站旧界面，于是他在使用Android 2.3 / Android 4.0手机的时候，就真的很想让这些手机看上B站，然而当时能找到的最低适配的B站，也就是隔壁的哔哩终端（hhh）只能支持安卓4.0.4+。就这样，在等了许久后，连隔壁iOS 5都看上了（！），安卓2还是没有任何能在线看B站的方法，开发者就终于决定自己动手了！现在嘛，这个梦想终于大约已经实现了23333
 
 ## 分支说明
 
+### 本仓库（ArcBBM）分支
+
 | 分支 | 说明 |
+|------|------|
+| `android` | ArcBBM 维护主线（当前唯一分支，所有发版与 CI 均基于此分支） |
+
+### 上游 BiliClassic 仓库的分支（不在本仓库内）
+
+上游项目还包含其他旧版本与跨平台分支，请到上游仓库查看：<https://github.com/AktuelleKamera/BiliClassic/branches>
+
+| 上游分支 | 说明（上游原文） |
 |------|------|
 | `android` | 0.5.x 开发主线（完整版） |
 | `0.3.x` | 0.3.x 旧版分支（无播放器） |
@@ -228,11 +306,17 @@ BT-5弹幕引擎为本项目原创，为armeabi设备设计。通过预渲染Bit
 | `wm` | Windows Mobile 版本 |
 | `wp` | Windows Phone 版本 |
 
-0.3.x/0.4.x分支将仅进行维护性更新，未来的新功能都将在其他分支开发。
+上游原文备注：`0.3.x/0.4.x` 分支将仅进行维护性更新，未来的新功能都将在其他分支开发。
+
+## 关于向上游回流代码
+
+ArcBBM 是独立维护的 fork，与上游互为补充。通用性修复（例如横竖屏方向机制、通用崩溃/协议兼容修复等）适合在实机验证稳定、整理为干净的独立单点后回馈给上游；而包名/更新源/CI 签名等 fork 专属配置，以及仅属于本分支的内部改动，不适合向上游提交。上游正推进 0.5.3 发版，回流 PR 宜避开上游发版冲刺期、挑明确的通用问题单独提交。
 
 ## 致谢
 
-本项目的网络请求、WBI签名等模块参考并引用了以下开源项目，在此表示感谢：
+**首先感谢上游原作者 [AktuelleKamera](https://github.com/AktuelleKamera/BiliClassic)（哔哩经典 BiliClassic）**，以及在应用内 STAFF 名单中列出的原作者团队、协力者与赞助者——没有上游对 Android 1.0 的魔改移植和持续维护，就没有 ArcBBM 能站的地方。
+
+上游 README 原致谢名单（在此一并感谢）：
 
 - 哔哩终端 (BiliClient)
 - WearBili
@@ -244,6 +328,8 @@ BT-5弹幕引擎为本项目原创，为armeabi设备设计。通过预渲染Bit
 - NicoLegacy
 - WolfSSL
 - ZXing
+
+另外感谢 [Bills](https://github.com/dhs0319/Bills) 与 BBSpace 等项目在登录参数画像方面提供的开源参考。
 
 感谢所有愿意在现在还在折腾老设备的各位们，你们的反馈让这个项目越来越好的说~
 
@@ -261,6 +347,12 @@ GPLv3保证您有以下自由：
 
 ## 下载与反馈
 
-- 官网: http://www.biliclassic.cn
-- GitHub: https://github.com/AktuelleKamera/BiliClassic
-- 反馈Issue: https://github.com/AktuelleKamera/BiliClassic/issues
+**ArcBBM（本仓库）**：
+- GitHub: <https://github.com/Ymomoark/ArcBBM>
+- Releases 下载: <https://github.com/Ymomoark/ArcBBM/releases>
+- 反馈 ArcBBM Issue: <https://github.com/Ymomoark/ArcBBM/issues>
+
+**上游 BiliClassic（原作）**：
+- 上游官网: <http://www.biliclassic.cn>
+- 上游 GitHub: <https://github.com/AktuelleKamera/BiliClassic>
+- 上游反馈 Issue: <https://github.com/AktuelleKamera/BiliClassic/issues>

@@ -152,8 +152,8 @@ public class SmsLoginFragment extends Fragment {
                     return;
                 }
                 mSending = true;
-                sCaptchaKey = "";
-                sLoginSessionId = "";
+                // 发码请求期间保留上一次成功的 captcha_key/sessionId 配对：
+                // 若服务端返回 1003（60s CD 内已发过码），仍可凭原配对直接登录已收到的短信。
                 sendBtn.setEnabled(false);
                 requestSmsCodeApp(tel, mArea, LoginApi.newLoginSessionId());
             }
@@ -359,9 +359,7 @@ public class SmsLoginFragment extends Fragment {
 
     /** code=1003：60s CD 内已发过码，提示查收并进入倒计时，不当作失败诱导再点 */
     private void smsAlreadySentUi(final String tel, final String area, final String sessionId) {
-        sSessionTel = tel == null ? "" : tel;
-        sSessionArea = area == null ? "" : area;
-        sLoginSessionId = sessionId == null ? "" : sessionId;
+        // 不改写已缓存的 captcha_key/login_session_id 配对，保留原发码会话供登录使用
         sNextSmsAllowedAtMs = System.currentTimeMillis() + 60 * 1000L;
         mUi.post(new Runnable() {
             @Override
