@@ -768,7 +768,6 @@ public class SimpleDanmakuEngine {
     public void start() {
         if (mItems == null || mItems.size() == 0 || mLoaded) return;
         mLoaded = true;
-        mVisible = true;
         mRunning = !mSharedTimeline;
         mStopped = false;
         mPaused = false;
@@ -867,7 +866,12 @@ public class SimpleDanmakuEngine {
     }
 
     public void toggleVisibility() {
-        mVisible = !mVisible;
+        setEnabled(!mVisible);
+    }
+
+    // 显式设置开关状态，避免 toggle 在内外层状态不同步时反向翻转
+    public void setEnabled(boolean enabled) {
+        mVisible = enabled;
         mRedrawOnce = true;
     }
 
