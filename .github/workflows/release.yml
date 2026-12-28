@@ -156,9 +156,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber
-            gh release edit "$RELEASE_TAG" --title "ArcBBM $RELEASE_TAG" --notes-file dist/notes.md --latest
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          PAYLOAD="$(jq -n --arg tag "$RELEASE_TAG" --arg sha "$TARGET_SHA" --rawfile body dist/notes.md '{tag_name:$tag, target_commitish:$sha, name:("ArcBBM " + $tag), body:$body, draft:false, prerelease:false, make_latest:"true"}')"
+          RID="$(gh api "repos/${REPO}/releases?per_page=100" --jq ".[] | select(.tag_name == \"${RELEASE_TAG}\") | .id" | head -n 1 || true)"
+          if [ -z "$RID" ]; then
+            echo "Creating release $RELEASE_TAG at $TARGET_SHA"
+            if ! RESP="$(printf '%s' "$PAYLOAD" | gh api -X POST "repos/${REPO}/releases" --input - 2>&1)"; then
+              printf '%s\n' "$RESP" | head -c 3000 | sed 's/^/::error::/g'
+              exit 1
+            fi
           else
-            gh release create "$RELEASE_TAG" "dist/$ASSET" --title "ArcBBM $RELEASE_TAG" --notes-file dist/notes.md --latest
+            echo "Updating existing release id=$RID for $RELEASE_TAG"
+            if ! RESP="$(printf '%s' "$PAYLOAD" | gh api -X PATCH "repos/${REPO}/releases/$RID" --input - 2>&1)"; then
+              printf '%s\n' "$RESP" | head -c 3000 | sed 's/^/::error::/g'
+              exit 1
+            fi
           fi
+          if ! gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber 2>/tmp/upload.err; then
+            cat /tmp/upload.err | head -c 3000 | sed 's/^/::error::/g'
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json tagName,name,url --jq '.url'
