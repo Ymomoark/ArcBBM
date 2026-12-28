@@ -50,4 +50,3 @@ ArcBBM 是基于 [AktuelleKamera/BiliClassic](https://github.com/AktuelleKamera/
 - **AI 辅助声明与兼容边界**：本版本代码包含 AI 辅助编写与审查内容；尽量兼容老设备，但无法保证更新的内容对老设备生效。
 - 保持 Java 7 源码、`minSdkVersion 1`（最低支持 Android 1.0），兼容老设备的架构与运行时约束不变。
 
-## 欢迎反馈
