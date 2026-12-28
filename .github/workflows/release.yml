@@ -158,6 +158,7 @@ jobs:
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
+          AUTH="Authorization: Bearer ${GH_TOKEN}"
           RID="$(gh api "repos/${REPO}/releases?per_page=100" --jq ".[] | select(.tag_name == \"${RELEASE_TAG}\") | .id" | head -n 1 || true)"
           DRAFT_PAYLOAD="$(jq -n --arg name "ArcBBM $RELEASE_TAG" --rawfile body dist/notes.md '{name:$name, body:$body, draft:true, prerelease:false}')"
           if [ -z "$RID" ]; then
@@ -175,17 +176,25 @@ jobs:
             fi
           fi
 
-          echo "Uploading APK to draft release"
-          if ! gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber 2>/tmp/upload.err; then
-            cat /tmp/upload.err | head -c 3000 | sed 's/^/::error::/g'
+          echo "Uploading APK binary directly to release id=$RID"
+          curl -sS -o /tmp/asset.json -w "%{http_code}" -X POST \
+            -H "$AUTH" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"dist/$APK_NAME" \
+            "https://uploads.github.com/repos/${REPO}/releases/${RID}/assets?name=${APK_NAME}" > /tmp/http_code.txt
+          CODE="$(cat /tmp/http_code.txt)"
+          if [ "$CODE" != "201" ]; then
+            echo "::error::Asset upload HTTP $CODE"
+            head -c 3000 /tmp/asset.json | sed 's/^/::error::/g'
             exit 1
           fi
+          jq -r '"Uploaded asset id=" + (.id|tostring) + " size=" + (.size|tostring)' /tmp/asset.json
 
           echo "Publishing draft release id=$RID"
-          PUB_PAYLOAD="$(jq -n '{draft:false, prerelease:false}')"
+          PUB_PAYLOAD="$(jq -n --arg name "ArcBBM $RELEASE_TAG" '{name:$name, draft:false, prerelease:false}')"
           if ! RESP="$(printf '%s' "$PUB_PAYLOAD" | gh api -X PATCH "repos/${REPO}/releases/$RID" --input - 2>&1)"; then
-            echo "::warning::Auto-publish blocked; draft release with APK is ready for one-click publish in web UI"
+            echo "::warning::Auto-publish PATCH failed; draft release with uploaded APK is ready in web UI"
             printf '%s\n' "$RESP" | head -c 2000 | sed 's/^/::warning::/g'
             exit 1
           fi
-          gh release view "$RELEASE_TAG" --json isDraft,tagName,name,url --jq '.url + " draft=" + (.isDraft|tostring)'
+          gh api "repos/${REPO}/releases/$RID" --jq '.html_url + " draft=" + (.draft|tostring) + " assets=" + (.assets|length|tostring)'
