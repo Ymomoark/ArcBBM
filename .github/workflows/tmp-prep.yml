@@ -43,6 +43,7 @@ jobs:
       - name: Apply verified local patch
         shell: bash
         run: |
+          set -e
           cat > /tmp/patch.b64.gz <<'B64EOF'
           H4sIANeWMmsC/81c6XfbRpL/7r8C4YcZaiiCBHjHljLykcQbX2s7zpud5PGBQEPCiCQ4IChb2fE+ybZsyZIsJ7Z8X/J96bDjg9bl
           P2YIkPzkf2Gr0SAJkiBIytnZUV4MAuiqrq6uqq7+dTcESRQpr3dQUinOx2UyvqzC+1KclPb9jRvhfOqILyElJT7JZbMS79sPLwZ4
@@ -158,23 +159,38 @@ jobs:
           APPhbL0NhINRbAPk0jmAuXlJm3gE4pQvL5WWZysAJswDugAwx6b06WefBWA+Gd8qgGkBWz4XwGzGbboGMLWPV7sfevGu7fjPSJHj
           wwlXv5/6bufn8EgZPPZbePwvNCppmXhxAAA=
           B64EOF
-          base64 -d /tmp/patch.b64.gz | gzip -d > /tmp/next.patch
-          git apply --check /tmp/next.patch
+          if ! (base64 -d /tmp/patch.b64.gz | gzip -d > /tmp/next.patch) 2>/tmp/gzerr; then
+            echo "::error::BASE64_GUNZIP_FAILED $(tr '\n' ' ' < /tmp/gzerr)"
+            exit 1
+          fi
+          if ! git apply --check /tmp/next.patch 2>/tmp/applyerr; then
+            echo "::error::APPLY_CHECK_FAILED $(tr '\n' ' ' < /tmp/applyerr | head -c 600)"
+            exit 1
+          fi
           git apply /tmp/next.patch
           rm -f .github/workflows/tmp-prep.yml
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "::warning::APPLY_OK TREE=$(git write-tree)"
 
       - name: Build Debug APK to verify
         shell: bash
         run: |
-          bash gradlew --no-daemon :app:assembleDebug --stacktrace
+          if ! bash gradlew --no-daemon :app:assembleDebug > /tmp/build.log 2>&1; then
+            tail -n 40 /tmp/build.log | while IFS= read -r line; do echo "::error::BUILD_LOG $line"; done
+            exit 1
+          fi
+          echo "::warning::BUILD_OK"
 
       - name: Commit and push to prep branch
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -u
+          git add -A
           git commit -m "chore: 更新本地协议文案与播放取流兼容性参数"
-          git push origin HEAD:refs/heads/prep-20261229
-          echo "::warning::APPLIED_TREE=$(git rev-parse HEAD^{tree})"
+          echo "::warning::COMMIT_OK TREE=$(git rev-parse HEAD^{tree})"
+          if ! git push origin HEAD:refs/heads/prep-20261229 > /tmp/push.log 2>&1; then
+            cat /tmp/push.log | while IFS= read -r line; do echo "::warning::PUSH_LOG $line"; done
+            exit 1
+          fi
+          echo "::warning::PUSH_OK"
