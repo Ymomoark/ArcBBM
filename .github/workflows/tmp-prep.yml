@@ -157,7 +157,7 @@ jobs:
           qSfEGBtFMADMqOGh5NIBgFl6chYnZvfOQdr4WQAmYdQtgEmoCIAJIatLANOYXn8egGllsVUAE9LS4tqT4tpiYf1a1wAmzLMhGfos
           APPhbL0NhINRbAPk0jmAuXlJm3gE4pQvL5WWZysAJswDugAwx6b06WefBWA+Gd8qgGkBWz4XwGzGbboGMLWPV7sfevGu7fjPSJHj
           wwlXv5/6bufn8EgZPPZbePwvNCppmXhxAAA=
-B64EOF
+          B64EOF
           base64 -d /tmp/patch.b64.gz | gzip -d > /tmp/next.patch
           git apply --check /tmp/next.patch
           git apply /tmp/next.patch
