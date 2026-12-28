@@ -456,33 +456,6 @@ public class MetroSetupActivity extends BaseActivity {
         renderAgreement(Arrays.asList(
                 getResources().getStringArray(R.array.agreement_default_lines)));
         animateAgreementIn();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                final List<String> remote = tv.biliclassic.api.AgreementApi.fetch();
-                if (remote == null || remote.size() == 0) return;
-                mHandler.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isFinishing() || !mOnAgreement) return;
-                        final Runnable applyRemote = new Runnable() {
-                            @Override
-                            public void run() {
-                                if (isFinishing() || !mOnAgreement) return;
-                                renderAgreement(remote);
-                            }
-                        };
-                        long wait = mAgreementAnimationUntil
-                                - android.os.SystemClock.uptimeMillis();
-                        if (wait > 0L) {
-                            mHandler.postDelayed(applyRemote, wait);
-                        } else {
-                            applyRemote.run();
-                        }
-                    }
-                });
-            }
-        }, "AgreementLoad").start();
     }
 
     private void renderAgreement(List<String> lines) {

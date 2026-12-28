@@ -665,6 +665,7 @@ public class LoginApi {
             // 顺便保存 access_key / refresh_token（官版 token_info 字段名为 access_key）
             try {
                 JSONObject ti = d.optJSONObject("token_info");
+                if (ti == null) ti = d;
                 if (ti != null) {
                     String at = ti.optString("access_key", "");
                     if (at.length() == 0) at = ti.optString("access_token", "");

@@ -1,5 +1,6 @@
 package tv.biliclassic.api;
 
+import android.os.Build;
 import android.util.Base64;
 
 import java.io.ByteArrayOutputStream;
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
@@ -23,15 +25,17 @@ import tv.biliclassic.util.SharedPreferencesUtil;
 /**
  * 高清试看（隐藏功能）：走 App 端 gRPC PlayViewUnite，VideoVod.is_need_trial=true。
  * 仅现代设备（API 21+）且短信登录拿到 access_key 时可用；失败静默回退普通 Web 取流。
- * protobuf 手写编解码，只处理需要的字段。
+ * protobuf 手写编解码，只处理需要的字段；不做计时与上报，失败静默回退。
  */
 public final class HdTrialApi {
 
     public static final String KEY_UNLOCKED = "hd_trial_unlocked";
     public static final String KEY_ENABLED = "hd_trial_enabled";
 
-    private static final String GRPC_URL =
-            "https://grpc.biliapi.net/bilibili.app.playerunite.v1.Player/PlayViewUnite";
+    private static final String[] GRPC_URLS = {
+            "https://app.bilibili.com/bilibili.app.playerunite.v1.Player/PlayViewUnite",
+            "https://grpc.biliapi.net/bilibili.app.playerunite.v1.Player/PlayViewUnite"
+    };
 
     private HdTrialApi() {
     }
@@ -58,93 +62,165 @@ public final class HdTrialApi {
 
             int reqQn = playerData.hdTrialExactQn && playerData.qn > 0
                     ? playerData.qn : 120;
-            byte[] reply = callGrpc(accessKey, playerData.aid, playerData.cid, reqQn);
+            byte[] reply = callGrpc(accessKey, playerData.aid, playerData.cid, reqQn, playerData.bvid);
             if (reply == null) return false;
             return fillFromReply(playerData, reply);
         } catch (Throwable t) {
-            android.util.Log.w("HdTrial", "trial failed: " + t);
             return false;
         }
     }
 
     // ---------- gRPC ----------
 
-    private static byte[] callGrpc(String accessKey, long aid, long cid, int reqQn) throws IOException {
-        // VideoVod: aid=1 cid=2 qn=3 fnval=5 force_host=7 fourk=8 prefer_codec_type=9 is_need_trial=11
+    private static byte[] callGrpc(String accessKey, long aid, long cid, int reqQn, String bvid)
+            throws IOException {
+        // VideoVod: aid=1 cid=2 qn=3 fnver=4 fnval=5 download=6 force_host=7 fourk=8
+        //           prefer_codec_type=9 voice_balance=10 is_need_trial=11
         ByteArrayOutputStream vod = new ByteArrayOutputStream();
         writeVarintField(vod, 1, aid);
         writeVarintField(vod, 2, cid);
         writeVarintField(vod, 3, reqQn);
+        writeVarintField(vod, 4, 0);
         writeVarintField(vod, 5, 4048);
-        writeVarintField(vod, 7, 2);
-        // 与普通 playurl 的 fourk=1 一样，不带 fourk=true 服务端可能不下发 4K 档
+        writeVarintField(vod, 6, 0);
+        writeVarintField(vod, 7, 1);
         writeVarintField(vod, 8, 1);
         int codec = tv.biliclassic.SettingsActivity.getDashCodec() == 1 ? 2 : 1;
         writeVarintField(vod, 9, codec);
+        writeVarintField(vod, 10, 1);
         writeVarintField(vod, 11, 1);
 
         ByteArrayOutputStream req = new ByteArrayOutputStream();
         writeBytesField(req, 1, vod.toByteArray());
+        writeStringField(req, 2, "united.player-video-detail.0.0");
+        writeStringField(req, 3, "default-value");
+        writeBytesField(req, 4, mapEntry("short_edge", "1080"));
+        writeBytesField(req, 4, mapEntry("long_edge", "1920"));
+        if (bvid != null && bvid.length() > 0) {
+            writeStringField(req, 5, bvid);
+        }
+        writeStringField(req, 8, "normal");
+        writeVarintField(req, 9, 0);
         byte[] payload = req.toByteArray();
 
         // gRPC 帧: 1 字节压缩标志 + 4 字节大端长度
-        ByteArrayOutputStream frame = new ByteArrayOutputStream();
-        frame.write(0);
-        frame.write((payload.length >>> 24) & 0xff);
-        frame.write((payload.length >>> 16) & 0xff);
-        frame.write((payload.length >>> 8) & 0xff);
-        frame.write(payload.length & 0xff);
-        frame.write(payload);
+        byte[] frame = new byte[payload.length + 5];
+        frame[0] = 0;
+        frame[1] = (byte) ((payload.length >>> 24) & 0xff);
+        frame[2] = (byte) ((payload.length >>> 16) & 0xff);
+        frame[3] = (byte) ((payload.length >>> 8) & 0xff);
+        frame[4] = (byte) (payload.length & 0xff);
+        System.arraycopy(payload, 0, frame, 5, payload.length);
 
         String buvid = LoginApi.buvid();
-        Request request = new Request.Builder()
-                .url(GRPC_URL)
-                .post(RequestBody.create(
-                        MediaType.parse("application/grpc"), frame.toByteArray()))
-                .header("content-type", "application/grpc")
-                .header("te", "trailers")
-                .header("authorization", "identify_v1 " + accessKey)
-                .header("buvid", buvid)
-                .header("x-bili-metadata-bin", metadataBin(accessKey, buvid))
-                .header("user-agent",
-                        "Mozilla/5.0 BiliDroid/7.41.0 (bbcallen@gmail.com) os/android "
-                                + "model/android mobi_app/android build/7410300 "
-                                + "channel/master innerVer/7410300 osVer/14 network/2")
-                .build();
+        String metaBin = metadataBin(accessKey, buvid);
+        String networkBin = networkBin();
+        String ua = buildUserAgent();
 
         OkHttpClient client = new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
+                .protocols(Collections.singletonList(Protocol.HTTP_1_1))
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(12, TimeUnit.SECONDS)
                 .build();
-        Response response = client.newCall(request).execute();
-        try {
-            if (!response.isSuccessful() || response.body() == null) return null;
-            String grpcStatus = response.header("grpc-status");
-            if (grpcStatus != null && !"0".equals(grpcStatus)) return null;
-            byte[] body = response.body().bytes();
-            if (body.length < 5) return null;
-            int len = ((body[1] & 0xff) << 24) | ((body[2] & 0xff) << 16)
-                    | ((body[3] & 0xff) << 8) | (body[4] & 0xff);
-            if (len <= 0 || 5 + len > body.length) return null;
-            byte[] out = new byte[len];
-            System.arraycopy(body, 5, out, 0, len);
-            return out;
-        } finally {
-            response.close();
+
+        for (int i = 0; i < GRPC_URLS.length; i++) {
+            Request request = new Request.Builder()
+                    .url(GRPC_URLS[i])
+                    .post(RequestBody.create(
+                            MediaType.parse("application/grpc"), frame))
+                    .header("content-type", "application/grpc")
+                    .header("app-key", "android64")
+                    .header("authorization", "identify_v1 " + accessKey)
+                    .header("buvid", buvid)
+                    .header("x-bili-metadata-bin", metaBin)
+                    .header("x-bili-network-bin", networkBin)
+                    .header("user-agent", ua)
+                    .build();
+            Response response = null;
+            try {
+                response = client.newCall(request).execute();
+                if (!response.isSuccessful() || response.body() == null) continue;
+                String grpcStatus = response.header("grpc-status");
+                if (grpcStatus != null && !"0".equals(grpcStatus)) continue;
+                String encoding = response.header("grpc-encoding");
+                byte[] body = response.body().bytes();
+                if (body.length < 5) continue;
+                int flag = body[0] & 0xff;
+                if (flag == 0x80) continue;
+                if (flag != 0) {
+                    if ("gzip".equals(encoding)) {
+                        body = gunzip(java.util.Arrays.copyOfRange(body, 5, body.length));
+                    } else {
+                        continue;
+                    }
+                    if (body == null || body.length == 0) continue;
+                    return body;
+                }
+                int len = ((body[1] & 0xff) << 24) | ((body[2] & 0xff) << 16)
+                        | ((body[3] & 0xff) << 8) | (body[4] & 0xff);
+                if (len <= 0 || 5 + len > body.length) continue;
+                byte[] out = new byte[len];
+                System.arraycopy(body, 5, out, 0, len);
+                return out;
+            } catch (Throwable ignored) {
+                // silent fallback
+            } finally {
+                if (response != null) response.close();
+            }
         }
+        return null;
+    }
+
+    private static byte[] gunzip(byte[] data) throws IOException {
+        java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(data);
+        java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(in);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        try {
+            while ((n = gz.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+        } finally {
+            try { gz.close(); } catch (Exception ignored) {}
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] mapEntry(String key, String value) throws IOException {
+        ByteArrayOutputStream e = new ByteArrayOutputStream();
+        writeStringField(e, 1, key);
+        writeStringField(e, 2, value);
+        return e.toByteArray();
+    }
+
+    private static String networkBin() throws IOException {
+        // Network: type=1 (WIFI=1) tf=2 oid=3；声明 Wi-Fi 让服务端按 Wi-Fi 环境评估下发
+        ByteArrayOutputStream n = new ByteArrayOutputStream();
+        writeVarintField(n, 1, 1);
+        return Base64.encodeToString(n.toByteArray(),
+                Base64.NO_WRAP | Base64.NO_PADDING);
+    }
+
+    private static String buildUserAgent() {
+        String model = Build.MODEL != null ? Build.MODEL.replace(' ', '_') : "android";
+        String osVer = Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "10";
+        return "Dalvik/2.1.0 (Linux; U; Android " + osVer + "; " + model + ") "
+                + "8.62.0 os/android model/" + model
+                + " mobi_app/android build/8620300 channel/master innerVer/8620300 osVer/"
+                + osVer + " network/2";
     }
 
     private static String metadataBin(String accessKey, String buvid) throws IOException {
-        // Metadata: access_key=1 mobi_app=2 device=3 build=4 channel=5 buvid=6 platform=7
+        // Metadata: access_key=1 mobi_app=2 device=3(留空) build=4 channel=5 buvid=6 platform=7
         ByteArrayOutputStream m = new ByteArrayOutputStream();
         writeStringField(m, 1, accessKey);
         writeStringField(m, 2, "android");
-        writeStringField(m, 3, "android");
-        writeVarintField(m, 4, 7410300);
+        writeVarintField(m, 4, 8620300);
         writeStringField(m, 5, "master");
         writeStringField(m, 6, buvid);
         writeStringField(m, 7, "android");
-        return Base64.encodeToString(m.toByteArray(), Base64.NO_WRAP);
+        return Base64.encodeToString(m.toByteArray(), Base64.NO_WRAP | Base64.NO_PADDING);
     }
 
     // ---------- 回包解析 ----------

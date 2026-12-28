@@ -1716,7 +1716,7 @@ public class MainActivity extends BaseActivity {
                             public void onClick(DialogInterface dialog, int which) {
                                 try {
                                     Intent intent = new Intent(Intent.ACTION_VIEW);
-                                    intent.setData(Uri.parse("http://www.biliclassic.cn/"));
+                                    intent.setData(Uri.parse("https://github.com/Ymomoark/ArcBBM/releases"));
                                     startActivity(intent);
                                 } catch (Exception e) {
                                     Toast.makeText(MainActivity.this, MainActivity.this.getString(R.string.download_full_version_hint), Toast.LENGTH_LONG).show();
