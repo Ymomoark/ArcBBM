@@ -12,8 +12,10 @@
 - **应用名称**：ArcBBM； 可与上游哔哩经典共存。
 - **版本关系**：开发时261226基于上游 `0.5.3` 开发中源码及问题修复，使用独立版本号。
 - **下载**：[Releases 下载](https://github.com/Ymomoark/ArcBBM/releases)
-- **反馈 ArcBBM 问题**：[Issus](https://github.com/Ymomoark/ArcBBM/issues)（ArcBBM 的问题请不要跑去上游反馈群或上游 Issues 找原作者麻烦哦）。
+- **反馈 ArcBBM 问题**：[Issues](https://github.com/Ymomoark/ArcBBM/issues)（ArcBBM 的问题请不要跑去上游反馈群或上游 Issues 找原作者麻烦哦）。
 - **本仓库分支**：只维护 `android` 主分支（上游支持更多旧平台）。
+> ⚠️ **AI Warning**
+> - 本项目包含大量由 AI 辅助编写、修改与审查的代码，虽经编译校验与人工核对，仍可能存在未知缺陷，介意者请勿参考与使用。
 
 ## 免责声明
 
