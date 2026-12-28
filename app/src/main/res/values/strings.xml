@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">哔哩经典</string>
+    <string name="app_name">ArcBBM</string>
     <string name="ACD_BufferingView">缓冲中</string>
     <string name="ACD_ControllerView">控制栏</string>
     <string name="ACD_DanmakuInputView">弹幕输入</string>
@@ -87,7 +87,7 @@
     <string translatable="false" name="bili_about_gunmu">棍木</string>
     <string name="bili_about_steven">斯蒂芬电池</string>
     <string translatable="false" name="bili_about_qq_group">754725037</string>
-    <string translatable="false" name="bili_about_staff">STAFF</string>
+    <string translatable="false" name="bili_about_staff">上游 STAFF</string>
     <string translatable="false" name="bili_about_skyler1n">Skyler1n</string>
     <string translatable="false" name="bili_about_cctyl">cctyl</string>
     <string translatable="false" name="bili_about_xiaosuyang">小蘇陽</string>
@@ -536,7 +536,7 @@
     <string name="crash_log">崩溃日志</string>
     <string name="crash_report_apology">很抱歉，程序遇到了一些问题。请复制下方日志并反馈给开发者，谢谢！</string>
     <string name="credit_cooperation">协力</string>
-    <string name="credit_feedback_group">反馈群:</string>
+    <string name="credit_feedback_group">上游反馈群:</string>
     <string translatable="false" name="credit_klaoyu">K老余</string>
     <string name="credit_liulang_hunter">流浪的猎人</string>
     <string name="credit_maoziqiu">一只毛子球</string>

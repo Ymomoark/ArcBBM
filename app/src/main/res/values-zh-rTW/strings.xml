@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">嗶哩經典</string>
+    <string name="app_name">ArcBBM</string>
     <string name="ACD_BufferingView">緩衝中</string>
     <string name="ACD_ControllerView">控制欄</string>
     <string name="ACD_DanmakuInputView">彈幕輸入</string>

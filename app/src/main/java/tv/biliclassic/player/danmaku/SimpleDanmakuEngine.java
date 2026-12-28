@@ -426,7 +426,7 @@ public class SimpleDanmakuEngine {
         for (int i = mItemIndex; i < mItems.size(); i++) {
             DanmakuItem item = mItems.get(i);
             if (item.time > time + 0.3f) break;
-            if (count++ >= mMaxOnScreen) break;
+            if (mMaxOnScreen > 0 && count++ >= mMaxOnScreen) break;
             if (item.type != 1 || !item.timelineVisible || item.row < 0
                     || item.time < time - screenSeconds - 0.5f
                     || (mBlockScroll && item.type == 1)) continue;

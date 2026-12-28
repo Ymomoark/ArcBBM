@@ -28,8 +28,11 @@ public final class DeviceReportUtil {
     private DeviceReportUtil() {
     }
 
+    // ArcBBM 默认关闭向上游作者服务器的设备统计自动上报（不上传安装 UUID 与机型信息）
+    private static final boolean REPORT_TO_UPSTREAM = false;
+
     public static void reportIfNeeded(Context context) {
-        if (context == null) {
+        if (!REPORT_TO_UPSTREAM || context == null) {
             return;
         }
         final Context app = context.getApplicationContext();

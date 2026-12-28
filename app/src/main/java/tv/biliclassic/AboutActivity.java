@@ -20,7 +20,7 @@ public class AboutActivity extends BaseActivity {
 
         TextView appBrief = (TextView) findViewById(R.id.app_brief);
         String versionName = getVersionName();
-        appBrief.setText("哔哩经典 " + versionName + "\n安卓1也要看B站！");
+        appBrief.setText("ArcBBM " + versionName + "\n基于哔哩经典 · 安卓1也要看B站！");
 
         // 连点版本号：星战字幕彩蛋
         tv.biliclassic.util.VersionEggUtil.attach(this, appBrief);
@@ -36,11 +36,12 @@ public class AboutActivity extends BaseActivity {
         });
 
         TextView releaseWebsite = (TextView) findViewById(R.id.release_website);
-        releaseWebsite.setText(Html.fromHtml("<a href=\"https://github.com/AktuelleKamera/BiliClassic\">GitHub Issues</a>"));
+        releaseWebsite.setText(Html.fromHtml("<a href=\"https://github.com/Ymomoark/ArcBBM/issues\">ArcBBM Issues</a>"));
         releaseWebsite.setMovementMethod(LinkMovementMethod.getInstance());
 
+        // 位于“原作”栏下：明确指向上游原作仓库与署名，ArcBBM 问题请提本仓库 Issues
         TextView bilibiliWebsite = (TextView) findViewById(R.id.bilibili_website);
-        bilibiliWebsite.setText(Html.fromHtml("<a href=\"https://www.bilibili.com\">哔哩哔哩弹幕网</a>"));
+        bilibiliWebsite.setText(Html.fromHtml("<a href=\"https://github.com/AktuelleKamera/BiliClassic\">哔哩经典 BiliClassic（上游原作）</a>"));
         bilibiliWebsite.setMovementMethod(LinkMovementMethod.getInstance());
 
         View helpTutorial = findViewById(R.id.help_tutorial);

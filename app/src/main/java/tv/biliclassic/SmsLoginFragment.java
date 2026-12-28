@@ -53,6 +53,11 @@ public class SmsLoginFragment extends Fragment {
     private static String sLoginSessionId = "";
     private static String sSessionTel = "";
     private static String sSessionArea = "";
+    private static boolean sSmsSentOk = false;
+    /** 登录连续失败/硬风控熔断：30 分钟内提示改用扫码或网页登录，防账号被推进深风控 */
+    private static String sFailLockTelKey = "";
+    private static long sNextLoginAllowedAtMs = 0L;
+    private static int sLoginFailCount = 0;
     /** 命中 86104 的号码锁，修改手机号或区号后才允许重新尝试，防连点刷风控 */
     private static String sBlockedTelKey = "";
 
@@ -152,8 +157,8 @@ public class SmsLoginFragment extends Fragment {
                     return;
                 }
                 mSending = true;
-                sCaptchaKey = "";
-                sLoginSessionId = "";
+                // 发码请求期间保留上一次成功的 captcha_key/sessionId 配对：
+                // 若服务端返回 1003（60s CD 内已发过码），仍可凭原配对直接登录已收到的短信。
                 sendBtn.setEnabled(false);
                 requestSmsCodeApp(tel, mArea, LoginApi.newLoginSessionId());
             }
@@ -175,6 +180,8 @@ public class SmsLoginFragment extends Fragment {
                     sBlockedTelKey = "";
                     startSmsCountdown();
                 }
+                sFailLockTelKey = "";
+                sLoginFailCount = 0;
             }
         });
 
@@ -189,11 +196,19 @@ public class SmsLoginFragment extends Fragment {
                 if (!isTelValid(tel)) {
                     return;
                 }
+                String loginKey = mArea + "_" + tel;
+                long loginRemain = sNextLoginAllowedAtMs - System.currentTimeMillis();
+                if (sFailLockTelKey.equals(loginKey) && loginRemain > 0) {
+                    Toast.makeText(getActivity(), "为保护账号已暂停该号登录尝试（剩余 "
+                            + (int) ((loginRemain + 59999L) / 60000L) + " 分钟），请改用扫码或网页登录",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
                 if (code.length() == 0) {
                     Toast.makeText(getActivity(), "请输入短信验证码", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                if (sCaptchaKey.length() == 0) {
+                if (!sSmsSentOk && sCaptchaKey.length() == 0) {
                     Toast.makeText(getActivity(), "请先点击获取短信验证码", Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -250,6 +265,19 @@ public class SmsLoginFragment extends Fragment {
             smsAlreadySentUi(tel, area, sessionId);
             return;
         }
+        if (r.wafBlocked) {
+            sNextSmsAllowedAtMs = System.currentTimeMillis() + 30 * 60 * 1000L;
+            mUi.post(new Runnable() {
+                @Override
+                public void run() {
+                    mSending = false;
+                    if (sendBtn != null) sendBtn.setEnabled(false);
+                    setStatus("触发网络风控（HTTP 412），已暂停发码 30 分钟。请换正常网络冷却，或直接改用扫码登录");
+                    startSmsCountdown();
+                }
+            });
+            return;
+        }
         if (r.riskBlocked) {
             sendFailedUi(r.code, r.message, true, tel, area);
             return;
@@ -271,7 +299,8 @@ public class SmsLoginFragment extends Fragment {
             }
         }
         if (cap == null || !cap.hasGee()) {
-            sendFailedUi(r.code, "获取人机验证参数失败：" + r.message, false, tel, area);
+            sendFailedUi(r.code, "未获取到三代滑块参数（当前可能仅下发新版验证），请改用扫码登录或网页登录",
+                    false, tel, area);
             return;
         }
         showCaptchaAndResend(tel, area, sessionId, cap);
@@ -342,6 +371,7 @@ public class SmsLoginFragment extends Fragment {
         sLoginSessionId = sessionId == null ? "" : sessionId;
         sSessionTel = tel == null ? "" : tel;
         sSessionArea = area == null ? "" : area;
+        sSmsSentOk = true;
         sNextSmsAllowedAtMs = System.currentTimeMillis() + 60 * 1000L;
         mUi.post(new Runnable() {
             @Override
@@ -359,9 +389,7 @@ public class SmsLoginFragment extends Fragment {
 
     /** code=1003：60s CD 内已发过码，提示查收并进入倒计时，不当作失败诱导再点 */
     private void smsAlreadySentUi(final String tel, final String area, final String sessionId) {
-        sSessionTel = tel == null ? "" : tel;
-        sSessionArea = area == null ? "" : area;
-        sLoginSessionId = sessionId == null ? "" : sessionId;
+        // 不改写已缓存的 captcha_key/login_session_id 配对，保留原发码会话供登录使用
         sNextSmsAllowedAtMs = System.currentTimeMillis() + 60 * 1000L;
         mUi.post(new Runnable() {
             @Override
@@ -480,11 +508,36 @@ public class SmsLoginFragment extends Fragment {
                             if (loginBtn != null) {
                                 loginBtn.setEnabled(true);
                             }
+                            if (r.needVerify && r.verifyUrl != null && r.verifyUrl.length() > 0) {
+                                openRiskVerifyPage(r.verifyUrl);
+                                return;
+                            }
+                            String key = area + "_" + tel;
+                            long remain = sNextLoginAllowedAtMs - System.currentTimeMillis();
+                            if (r.riskStopped || (sFailLockTelKey.equals(key) && remain > 0)) {
+                                sFailLockTelKey = key;
+                                sNextLoginAllowedAtMs = System.currentTimeMillis() + 30 * 60 * 1000L;
+                                setStatus("已触发风控/暂停保护，请停止重试、更换网络并冷却，或改用扫码登录：" + m);
+                                return;
+                            }
+                            if (!sFailLockTelKey.equals(key)) {
+                                sFailLockTelKey = key;
+                                sLoginFailCount = 0;
+                            }
+                            sLoginFailCount++;
+                            if (sLoginFailCount >= 3) {
+                                sNextLoginAllowedAtMs = System.currentTimeMillis() + 30 * 60 * 1000L;
+                                setStatus("连续登录失败已达 3 次，为保护账号已暂停该号登录 30 分钟，请改用扫码/网页登录（" + m + "）");
+                                return;
+                            }
                             setStatus("登录失败 " + m);
                         }
                     });
                     return;
                 }
+                // 重置该号连续失败计数
+                sLoginFailCount = 0;
+                sFailLockTelKey = "";
                 // 只校验本次响应返回的凭证，绝不回退到本地旧账号 Cookie 误判成功
                 final String cookie = r.cookieString == null ? "" : r.cookieString.trim();
                 mUi.post(new Runnable() {
@@ -520,12 +573,23 @@ public class SmsLoginFragment extends Fragment {
                             if (loginBtn != null) {
                                 loginBtn.setEnabled(true);
                             }
-                            setStatus("登录成功但未获取到凭证，请重试或改用扫码登录");
+                            setStatus("登录成功但未获取到有效凭证，请改用扫码登录或网页登录");
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    /** 内嵌 WebView 打开官版二次验证页（官版原生做法），H5 页面自行处理滑块/短信验证并回写 Cookie */
+    private void openRiskVerifyPage(String verifyUrl) {
+        setStatus("需要完成官方安全验证，请在打开的页面中完成验证");
+        WebLoginFragment wf = WebLoginFragment.newInstanceForVerify(fromSetup, verifyUrl, LoginApi.buvid());
+        getActivity().getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.fragment_container, wf)
+                .addToBackStack("risk_verify")
+                .commitAllowingStateLoss();
     }
 
     private void onLoginSuccess() {
@@ -574,7 +638,10 @@ public class SmsLoginFragment extends Fragment {
                             mArea = newArea;
                             sCaptchaKey = "";
                             sLoginSessionId = "";
+                            sSmsSentOk = false;
                             sBlockedTelKey = "";
+                            sFailLockTelKey = "";
+                            sLoginFailCount = 0;
                             startSmsCountdown();
                         }
                         SharedPreferencesUtil.putString(KEY_AREA, mArea);

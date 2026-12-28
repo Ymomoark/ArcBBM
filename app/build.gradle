@@ -16,6 +16,15 @@ def debugKeystoreFile = new File(buildDir, 'debug.keystore')
 debugKeystoreFile.parentFile.mkdirs()
 debugKeystoreFile.bytes = new File(projectDir, 'debug.keystore.b64').text.decodeBase64()
 
+// Private release signing is injected via environment variables (or -P
+// properties for local builds). The release keystore never enters git.
+def relStorePath = System.getenv('ARCBBM_STORE_FILE') ?: project.findProperty('arcbbmStoreFile')
+def relStorePass = System.getenv('ARCBBM_STORE_PASSWORD') ?: project.findProperty('arcbbmStorePassword')
+def relKeyAlias = System.getenv('ARCBBM_KEY_ALIAS') ?: project.findProperty('arcbbmKeyAlias')
+def relKeyPass = System.getenv('ARCBBM_KEY_PASSWORD') ?: project.findProperty('arcbbmKeyPassword')
+def hasReleaseKey = relStorePath != null && new File(relStorePath).exists() &&
+        relStorePass != null && relKeyAlias != null && relKeyPass != null
+
 android {
     compileSdkVersion 29
     buildToolsVersion '25.0.0'
@@ -30,8 +39,8 @@ android {
         minSdkVersion 1
         targetSdkVersion 29
         versionCode project.hasProperty('benchmarkVersionCode')
-                ? project.property('benchmarkVersionCode').toInteger() : 5300
-        versionName "0.5.3"
+                ? project.property('benchmarkVersionCode').toInteger() : 5301
+        versionName "0.5.4"
         buildConfigField 'boolean', 'PLAYBACK_BENCHMARK',
                 project.hasProperty('benchmarkJniDir') ? 'true' : 'false'
 
@@ -73,6 +82,13 @@ android {
             keyPassword 'android'
             storeType 'PKCS12'
         }
+        release {
+            storeFile hasReleaseKey ? new File(relStorePath) : debugKeystoreFile
+            storePassword hasReleaseKey ? relStorePass : 'android'
+            keyAlias hasReleaseKey ? relKeyAlias : 'androiddebugkey'
+            keyPassword hasReleaseKey ? relKeyPass : 'android'
+            storeType hasReleaseKey ? 'JKS' : 'PKCS12'
+        }
     }
 
     buildTypes {
@@ -82,8 +98,13 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
         release {
-            minifyEnabled true
-            shrinkResources true
+            // Keep bytecode and resources unobfuscated for maximum Android 1.x+
+            // compatibility; release builds signed with the private release key
+            // have debuggable=false. Without injected keys (local convenience
+            // only), fall back to debug signing so assembleRelease still runs.
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }

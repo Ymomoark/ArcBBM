@@ -1,0 +1,160 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release (e.g. v0.5.4)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Resolve release tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Missing release tag"
+            exit 1
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Building tag: $TAG"
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Set up JDK 17 for sdkmanager
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK 29 and Build Tools 25.0.0
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-29" "build-tools;25.0.0"
+
+      - name: Set up JDK 8 for Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # Decode private release keystore from repository Actions Secrets.
+      - name: Decode release keystore from secrets
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARCBBM_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ARCBBM_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARCBBM_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "Missing release keystore secret (BASE64 / STORE_PASSWORD / KEY_ALIAS)"
+            exit 1
+          fi
+          KS_FILE="$RUNNER_TEMP/arcbbm-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$KS_FILE"
+          test -s "$KS_FILE"
+          CERT_FP="$(keytool -list -v -keystore "$KS_FILE" -storepass:env KS_PASS -alias "$KEY_ALIAS" 2>/dev/null | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d '[:space:]')"
+          if [ -z "$CERT_FP" ]; then
+            echo "Failed to read certificate SHA-256 from decoded keystore"
+            exit 1
+          fi
+          echo "ARCBBM_STORE_FILE=$KS_FILE" >> "$GITHUB_ENV"
+          echo "EXPECTED_CERT_FP=$CERT_FP" >> "$GITHUB_ENV"
+
+      # Build an unobfuscated, non-debuggable release APK signed with the private key.
+      - name: Build signed release APK
+        shell: bash
+        env:
+          ARCBBM_STORE_PASSWORD: ${{ secrets.ARCBBM_STORE_PASSWORD }}
+          ARCBBM_KEY_ALIAS: ${{ secrets.ARCBBM_KEY_ALIAS }}
+          ARCBBM_KEY_PASSWORD: ${{ secrets.ARCBBM_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleRelease --stacktrace
+
+      - name: Verify APK, rename and prepare notes
+        shell: bash
+        env:
+          KS_PASS: ${{ secrets.ARCBBM_STORE_PASSWORD }}
+        run: |
+          APK_SRC=""
+          while IFS= read -r f; do
+            FP="$(keytool -printcert -jarfile "$f" 2>/dev/null | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d '[:space:]' || true)"
+            if [ "$FP" = "$EXPECTED_CERT_FP" ]; then
+              APK_SRC="$f"
+              break
+            fi
+          done < <(find app/build/outputs -type f -name '*.apk')
+          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
+            echo "Signed APK matching release certificate not found"
+            exit 1
+          fi
+          echo "Verified signed APK: $APK_SRC"
+          AAPT="$ANDROID_HOME/build-tools/25.0.0/aapt"
+          if "$AAPT" dump xmltree "$APK_SRC" AndroidManifest.xml | grep -A1 'android:debuggable' | grep -q '0xffffffff'; then
+            echo "Refusing to publish an APK with debuggable=true"
+            exit 1
+          fi
+          VERSION_NAME="$("$AAPT" dump badging "$APK_SRC" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          if [ -z "$VERSION_NAME" ]; then
+            VERSION_NAME="${RELEASE_TAG#v}"
+          fi
+          mkdir -p dist
+          ASSET="ArcBBM-${VERSION_NAME}.apk"
+          cp "$APK_SRC" "dist/$ASSET"
+          SHA="$(sha256sum "dist/$ASSET" | awk '{print $1}')"
+          SIZE="$(stat -c%s "dist/$ASSET")"
+          echo "APK_NAME=$ASSET" >> "$GITHUB_ENV"
+          cp docs/RELEASE_NOTES.md dist/notes.md
+          printf '\n---\n\n校验信息：\n\n- 文件：`%s`\n- 大小：`%s` bytes\n- APK SHA-256：`%s`\n- 签名证书 SHA-256：`%s`\n' "$ASSET" "$SIZE" "$SHA" "$EXPECTED_CERT_FP" >> dist/notes.md
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber
+            gh release edit "$RELEASE_TAG" --title "ArcBBM $RELEASE_TAG" --notes-file dist/notes.md --latest
+          else
+            gh release create "$RELEASE_TAG" "dist/$APK_NAME" --title "ArcBBM $RELEASE_TAG" --notes-file dist/notes.md --latest
+          fi

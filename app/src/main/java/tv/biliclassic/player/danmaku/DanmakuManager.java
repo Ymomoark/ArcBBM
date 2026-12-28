@@ -451,6 +451,9 @@ public class DanmakuManager {
         // 初始化时同步持久化的弹幕开关和速度倍率，避免关闭弹幕重启后简易引擎仍开播
         mSimpleEngine.setEnabled(mEnabled);
         mSimpleEngine.setScrollSpeedFactor(SharedPreferencesUtil.getFloat(KEY_SPEED, 1.0f));
+        // 同步持久化的透明度与同屏密度，避免简易引擎重启后回退到默认值
+        mSimpleEngine.setDanmakuOpacity(1.0f - SharedPreferencesUtil.getFloat(KEY_TRANSPARENCY, 0.4f));
+        mSimpleEngine.setMaximumVisibleSizeInScreen(SharedPreferencesUtil.getInt(KEY_MAX_SCREEN, 50));
         mContainer.removeAllViews();
         boolean gpuBenchmark = isIndependentGlesBenchmark();
         String mode = gpuBenchmark ? "surface" : resolveRenderMode();

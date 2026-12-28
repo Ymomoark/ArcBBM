@@ -27,7 +27,7 @@ public class AboutFragment extends Fragment {
         TextView appBrief = (TextView) view.findViewById(R.id.app_brief);
         if (appBrief != null) {
             String versionName = getVersionName();
-            appBrief.setText("哔哩经典 " + versionName + "\n安卓1也要看B站！");
+            appBrief.setText("ArcBBM " + versionName + "\n基于哔哩经典 · 安卓1也要看B站！");
             if (tv.biliclassic.util.UiSkin.isNight()) {
                 appBrief.setTextColor(0xFFFFFFFF);
             }
@@ -50,7 +50,7 @@ public class AboutFragment extends Fragment {
 
         TextView officialWebsite = (TextView) view.findViewById(R.id.official_website);
         if (officialWebsite != null) {
-            officialWebsite.setText(Html.fromHtml("<a href=\"http://www.biliclassic.cn\">官网</a>"));
+            officialWebsite.setText(Html.fromHtml("<a href=\"http://www.biliclassic.cn\">上游官网</a>"));
             officialWebsite.setFocusable(true);
             officialWebsite.setClickable(true);
             officialWebsite.setBackgroundDrawable(createLinkHighlight());
@@ -59,7 +59,7 @@ public class AboutFragment extends Fragment {
                 public void onClick(View v) {
                     Intent intent = new Intent(getActivity(), WebViewActivity.class);
                     intent.putExtra("url", "http://www.biliclassic.cn");
-                    intent.putExtra("title", "BiliClassic 官网");
+                    intent.putExtra("title", "上游 BiliClassic 官网");
                     startActivity(intent);
                 }
             });
@@ -102,7 +102,7 @@ public class AboutFragment extends Fragment {
 
         TextView releaseWebsite = (TextView) view.findViewById(R.id.release_website);
         if (releaseWebsite != null) {
-            releaseWebsite.setText(Html.fromHtml("<a href=\"https://github.com/AktuelleKamera/BiliClassic\">GitHub</a>"));
+            releaseWebsite.setText(Html.fromHtml("<a href=\"https://github.com/Ymomoark/ArcBBM\">ArcBBM GitHub</a>"));
             releaseWebsite.setFocusable(true);
             releaseWebsite.setClickable(true);
             releaseWebsite.setBackgroundDrawable(createLinkHighlight());
@@ -110,8 +110,8 @@ public class AboutFragment extends Fragment {
                 @Override
                 public void onClick(View v) {
                     Intent intent = new Intent(getActivity(), WebViewActivity.class);
-                    intent.putExtra("url", "https://github.com/AktuelleKamera/BiliClassic");
-                    intent.putExtra("title", "GitHub");
+                    intent.putExtra("url", "https://github.com/Ymomoark/ArcBBM");
+                    intent.putExtra("title", "ArcBBM GitHub");
                     startActivity(intent);
                 }
             });

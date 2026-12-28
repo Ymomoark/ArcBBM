@@ -25,6 +25,12 @@ public class WebLoginFragment extends Fragment {
 
     private static final String LOGIN_URL =
             "https://passport.bilibili.com/h5-app/passport/login?gourl=https%3A%2F%2Fm.bilibili.com%2F";
+    private static final String ARG_VERIFY_URL = "verify_url";
+    private static final String ARG_BUVID = "buvid_cookie";
+
+    private String mVerifyUrl = "";
+    private String mVerifyBuvid = "";
+    private String mBaselineCookie = null;
 
     private WebView mWeb;
     private Handler mUi;
@@ -54,10 +60,27 @@ public class WebLoginFragment extends Fragment {
         return f;
     }
 
+    /** 打开登录接口返回的官方二次风控 H5 验证页（带 buvid 环境，验证后自动捕获 Cookie） */
+    public static WebLoginFragment newInstanceForVerify(boolean fromSetup, String verifyUrl,
+                                                        String buvid) {
+        Bundle args = new Bundle();
+        args.putBoolean("from_setup", fromSetup);
+        args.putString(ARG_VERIFY_URL, verifyUrl == null ? "" : verifyUrl);
+        args.putString(ARG_BUVID, buvid == null ? "" : buvid);
+        WebLoginFragment f = new WebLoginFragment();
+        f.setArguments(args);
+        return f;
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mUi = new Handler(Looper.getMainLooper());
+        Bundle b = getArguments();
+        if (b != null) {
+            mVerifyUrl = b.getString(ARG_VERIFY_URL, "");
+            mVerifyBuvid = b.getString(ARG_BUVID, "");
+        }
     }
 
     @Override
@@ -114,7 +137,29 @@ public class WebLoginFragment extends Fragment {
         }
         mLoaded = true;
         try {
-            mWeb.loadUrl(LOGIN_URL);
+            if (mVerifyUrl != null && mVerifyUrl.length() > 0) {
+                // 验证页需要与本机一致的 buvid 环境；先种 Cookie 再记基线快照，防止旧网页会话误判秒登
+                if (mVerifyBuvid != null && mVerifyBuvid.length() > 0) {
+                    setWebCookie("https://passport.bilibili.com",
+                            "buvid3=" + mVerifyBuvid + "; Domain=.bilibili.com; Path=/");
+                }
+                mBaselineCookie = readWebCookies();
+                mWeb.loadUrl(mVerifyUrl);
+            } else {
+                mWeb.loadUrl(LOGIN_URL);
+            }
+        } catch (Throwable t) {
+        }
+    }
+
+    private void setWebCookie(String url, String cookie) {
+        if (SdkHelper.getSdkInt() < 9) {
+            return;
+        }
+        try {
+            Class<?> cmClass = Class.forName("android.webkit.CookieManager");
+            Object cm = cmClass.getMethod("getInstance").invoke(null);
+            cmClass.getMethod("setCookie", String.class, String.class).invoke(cm, url, cookie);
         } catch (Throwable t) {
         }
     }
@@ -152,6 +197,11 @@ public class WebLoginFragment extends Fragment {
         }
         try {
             String all = readWebCookies();
+            if (mVerifyUrl != null && mVerifyUrl.length() > 0 && mBaselineCookie != null
+                    && all.equals(mBaselineCookie)) {
+                // 二次验证页模式下，Cookie 尚未变化说明用户还没完成验证，不抓旧会话
+                return;
+            }
             if (LoginHelper.hasValidCookie(all)) {
                 if (all.equals(mLastRejected) || mVerifyBusy) {
                     return;

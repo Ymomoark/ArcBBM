@@ -24,6 +24,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.util.Locale;
 
 
 import tv.biliclassic.util.DeviceUtils;
@@ -51,6 +54,11 @@ import tv.biliclassic.util.QRCodeUtil;
 public class LoginApi {
 
     private static String oauthKey = "";
+    // 当前线程最近一次 postForm 响应收集到的 Set-Cookie 键值对（仅本次请求，不混入本地旧 Cookie）
+    private static final ThreadLocal<String> sLastSetCookiePairs = new ThreadLocal<String>();
+    private static final ThreadLocal<Integer> sLastHttpStatus = new ThreadLocal<Integer>();
+    private static volatile String sCachedWebKey = "";
+    private static volatile long sCachedWebKeyAt = 0L;
 
     /**
      * 获取登录二维码
@@ -215,16 +223,16 @@ public class LoginApi {
                     + " mobi_app/android_hd build/2001100 channel/master innerVer/2001100 osVer/15 network/2";
     public static final String STATISTICS = "{\"appId\":5,\"platform\":3,\"version\":\"2.0.1\",\"abtest\":\"\"}";
 
-    // 短信登录专用 profile（对齐官方粉版手机参数与 Bills/BBSpace 的 SMS 配置）。
-    // 783b... 为官方粉版 7.X+ 登录/用户态专用 key（mobi_app=android，请求头 app-key=android64），
-    // 它调 /x/safecenter/captcha/pre 原生下发三代极验（geetest），且换出的 token 可搭配粉版通用 key 使用。
+    // 短信登录专用 profile（对齐官方粉版 8.91.1 账号槽位 1 画像，密钥经 libbili.so 原生核对）。
+    // appkey=783b... / secret=2653... 为粉版 mobi_app=android 账号登录默认槽位 1 密钥，
+    // build / channel / UA / locale 必须与之同属粉版官方直链身份，避免跨包跨渠道混用。
     private static final String SMS_APP_KEY = "783bbb7264451d82";
     private static final String SMS_APP_SEC = "2653583c8873dea268ab9386918b1d65";
-    private static final String SMS_APP_KEY_NAME = "android64";
     private static final String SMS_MOBI_APP = "android";
-    private static final String SMS_BUILD = "8620300";
-    private static final String SMS_CHANNEL = "360";
-    private static final String SMS_STATISTICS = "{\"appId\":1,\"platform\":3,\"version\":\"8.62.0\",\"abtest\":\"\"}";
+    private static final String SMS_BUILD = "8911100";
+    private static final String SMS_CHANNEL = "bili";
+    private static final String SMS_UA = "Mozilla/5.0 BiliDroid/8.91.1 (bbcallen@gmail.com)";
+    private static final String SMS_STATISTICS = "{\"appId\":1,\"platform\":3,\"version\":\"8.91.1\",\"abtest\":\"\"}";
 
     private static final String URL_SMS_SEND = "https://passport.bilibili.com/x/passport-login/sms/send";
     private static final String URL_SMS_LOGIN = "https://passport.bilibili.com/x/passport-login/login/sms";
@@ -247,6 +255,8 @@ public class LoginApi {
         public boolean alreadySent = false;
         /** code=86104：手机号短信通道被风控，禁止继续重试 */
         public boolean riskBlocked = false;
+        /** HTTP 412 / WAF 级风控拦截（非手机号专属 86104），需立即停止重试 */
+        public boolean wafBlocked = false;
         /** 人机验证地址（含 gee_gt / gee_challenge / recaptcha_token） */
         public String recaptchaUrl = "";
         public String geeGt = "";
@@ -265,6 +275,11 @@ public class LoginApi {
         public int code = -1;
         public String message = "";
         public String cookieString = "";
+        /** 需要内嵌 WebView 打开官方 H5 页面完成二次风控验证 */
+        public boolean needVerify = false;
+        public String verifyUrl = "";
+        /** 命中 HTTP 412 等硬风控，必须停止自动重试 */
+        public boolean riskStopped = false;
     }
 
     // 发送短信验证码
@@ -319,8 +334,18 @@ public class LoginApi {
                 fillGeeFromUrl(r, r.recaptchaUrl);
             }
 
+            Integer httpObj = sLastHttpStatus.get();
+            if ((httpObj != null && httpObj.intValue() == 412) || r.code == -412 || r.code == -352) {
+                r.wafBlocked = true;
+                r.riskBlocked = false;
+                r.message = "触发网络风控（HTTP 412），请停止重试、换正常网络冷却 24~72 小时，或改用扫码登录";
+                return r;
+            }
+
             if (r.code == 0) {
-                if (r.recaptchaUrl.length() == 0 && r.captchaKey.length() > 0) {
+                // 官版 sms/send 成功判据为 code==0 且 recaptcha_url 为空；
+                // captcha_key 是可选备用值，无则不强求、登录时不传即可
+                if (r.recaptchaUrl.length() == 0) {
                     r.ok = true;
                 } else {
                     r.needGeetest = true;
@@ -344,18 +369,18 @@ public class LoginApi {
         return r;
     }
 
-    /** SMS profile 公共参数（对齐 Bills passport()，mobi_app=android / build=8620300 / channel=360） */
+    /** SMS profile 公共参数（mobi_app=android / build=8911100 / channel=bili，buvid==local_id） */
     private static LinkedHashMap<String, String> smsBaseParams(long tsSec) {
         LinkedHashMap<String, String> p = new LinkedHashMap<String, String>();
         p.put("build", SMS_BUILD);
         p.put("buvid", buvid());
-        p.put("c_locale", "zh-Hans_CN");
+        p.put("c_locale", "zh_CN");
         p.put("channel", SMS_CHANNEL);
         p.put("disable_rcmd", "0");
         p.put("local_id", buvid());
         p.put("mobi_app", SMS_MOBI_APP);
         p.put("platform", "android");
-        p.put("s_locale", "zh-Hans_CN");
+        p.put("s_locale", "zh_CN");
         p.put("statistics", SMS_STATISTICS);
         p.put("ts", String.valueOf(tsSec));
         p.put("bili_local_id", buvid());
@@ -389,9 +414,9 @@ public class LoginApi {
                 }
                 String k = pair.substring(0, eq);
                 String v = java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
-                if ("gee_gt".equals(k)) {
+                if ("gee_gt".equals(k) || ("gt".equals(k) && r.geeGt.length() == 0)) {
                     r.geeGt = v;
-                } else if ("gee_challenge".equals(k)) {
+                } else if ("gee_challenge".equals(k) || ("challenge".equals(k) && r.geeChallenge.length() == 0)) {
                     r.geeChallenge = v;
                 } else if ("recaptcha_token".equals(k)) {
                     r.recaptchaToken = v;
@@ -411,6 +436,12 @@ public class LoginApi {
         }
         if (r.geeChallenge.length() == 0) {
             r.geeChallenge = d.optString("gee_challenge", "");
+        }
+        if (r.geeGt.length() == 0) {
+            r.geeGt = d.optString("gt", "");
+        }
+        if (r.geeChallenge.length() == 0) {
+            r.geeChallenge = d.optString("challenge", "");
         }
         if (r.recaptchaToken.length() == 0) {
             r.recaptchaToken = d.optString("recaptcha_token", "");
@@ -518,76 +549,125 @@ public class LoginApi {
                                          String loginSessionId) {
         LoginResult r = new LoginResult();
         try {
-            String key = null;
-            try {
-                JSONObject wk = get(URL_WEB_KEY, smsHeaders(), false);
-                if (wk.optInt("code", -1) == 0) {
-                    JSONObject d = wk.optJSONObject("data");
-                    if (d != null) {
-                        key = d.optString("key", "");
-                    }
-                }
-            } catch (Throwable ignored) {
+            // 先取 RSA 公钥生成配对的 device_meta(AES 大写 HEX) 与 dt(RSA(K))；
+            // 拿不到公钥时直接终止本次调用、绝不向服务端提交残缺画像的登录请求。
+            String key = fetchWebKey();
+            if (key.length() == 0) {
+                r.code = -998;
+                r.message = "获取登录加密公钥失败，本次未提交登录，请检查网络后重试";
+                return r;
             }
-            String dt = "";
-            if (key != null && key.length() > 0) {
-                dt = rsaEncrypt(key, randomString(16));
+            String k16 = randomString(16);
+            String deviceMeta = aesCbcHex(k16, buildDeviceMetaJson());
+            String dt = deviceMeta.length() > 0 ? rsaEncrypt(key, k16) : "";
+            if (dt.length() == 0) {
+                r.code = -997;
+                r.message = "登录参数加密失败，本次未提交登录";
+                return r;
             }
+
             long tsSec = System.currentTimeMillis() / 1000;
             LinkedHashMap<String, String> p = smsBaseParams(tsSec);
-            p.put("captcha_key", captchaKey == null ? "" : captchaKey);
             p.put("cid", areaCode(cid));
             p.put("code", code);
             if (loginSessionId != null && loginSessionId.length() > 0) {
                 p.put("login_session_id", loginSessionId);
             }
-            if (dt.length() > 0) {
-                p.put("dt", dt);
-            }
+            p.put("device_meta", deviceMeta);
+            p.put("dt", dt);
             p.put("from_pv", "main.my-information.my-login.0.click");
             p.put("from_url", "bilibili://user_center/mine");
             p.put("tel", tel);
+            if (captchaKey != null && captchaKey.length() > 0) {
+                p.put("captcha_key", captchaKey);
+            }
 
             JSONObject j = postForm(URL_SMS_LOGIN, appSign(p, SMS_APP_KEY, SMS_APP_SEC),
                     smsHeaders(), false);
             r.code = j.optInt("code", -1);
             r.message = j.optString("message", "");
-            android.util.Log.d("BiliLogin", "loginBySms code=" + r.code
-                    + " message=" + r.message);
-            if (r.code != 0) {
+            Integer httpObj = sLastHttpStatus.get();
+            int http = httpObj == null ? 200 : httpObj.intValue();
+            android.util.Log.d("BiliLogin", "loginBySms http=" + http + " code=" + r.code);
+
+            if (http == 412 || r.code == -412 || r.code == -352) {
+                r.riskStopped = true;
+                r.message = "触发网络风控拦截（HTTP " + (http == 412 ? 412 : Math.abs(r.code))
+                        + "），请立即停止尝试、切换正常网络冷却 24~72 小时，或改用扫码登录";
                 return r;
             }
-            r.ok = true;
-            // 凭证：data.cookie_info.cookies
-            StringBuilder sb = new StringBuilder();
+            if (r.code != 0) {
+                if (r.code == -105) {
+                    r.message = (r.message.length() > 0 ? r.message : "人机验证校验未通过")
+                            + "（-105，请改用网页登录或扫码登录，勿连续重试）";
+                }
+                return r;
+            }
+
             JSONObject d = j.optJSONObject("data");
-            if (d != null) {
-                JSONObject ci = d.optJSONObject("cookie_info");
-                JSONArray arr = ci == null ? null : ci.optJSONArray("cookies");
-                if (arr != null) {
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject c = arr.optJSONObject(i);
-                        if (c == null) {
-                            continue;
-                        }
-                        String n = c.optString("name", "");
-                        String v = c.optString("value", "");
-                        if (n.length() == 0) {
-                            continue;
-                        }
-                        if (sb.length() > 0) {
-                            sb.append("; ");
-                        }
-                        sb.append(n).append('=').append(v);
+            if (d == null) {
+                r.message = "登录响应缺少 data，请改用扫码或网页登录";
+                return r;
+            }
+            int status = d.optInt("status", 0);
+            String verifyUrl = d.optString("url", "");
+            String dataMsg = d.optString("message", "");
+
+            // 二次风控分流：status 非 0 或带验证 URL 时只走 H5 验证页，绝不重试登录接口
+            if (verifyUrl.length() > 0 || status == 1 || status == 2 || status == 3
+                    || status == 4 || status == 5 || status == 8) {
+                r.needVerify = true;
+                r.verifyUrl = verifyUrl;
+                r.message = dataMsg.length() > 0 ? dataMsg
+                        : (r.message.length() > 0 ? r.message : "需要完成官方安全验证");
+                return r;
+            }
+            if (status != 0) {
+                r.message = dataMsg.length() > 0 ? dataMsg
+                        : (r.message.length() > 0 ? r.message : "登录被拦截（status=" + status + "）");
+                return r;
+            }
+
+            // 凭证：data.cookie_info.cookies + 仅本次响应的 Set-Cookie（不回读本地旧账号 Cookie）
+            StringBuilder sb = new StringBuilder();
+            JSONObject ci = d.optJSONObject("cookie_info");
+            JSONArray arr = ci == null ? null : ci.optJSONArray("cookies");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject c = arr.optJSONObject(i);
+                    if (c == null) continue;
+                    String n = c.optString("name", "");
+                    String v = c.optString("value", "");
+                    if (n.length() == 0) continue;
+                    if (sb.length() > 0) sb.append("; ");
+                    sb.append(n).append('=').append(v);
+                }
+            }
+            String setPairs = sLastSetCookiePairs.get();
+            if (setPairs != null && setPairs.length() > 0) {
+                String[] pairs = setPairs.split("; ");
+                for (int i = 0; i < pairs.length; i++) {
+                    int eq = pairs[i].indexOf('=');
+                    if (eq <= 0) continue;
+                    String n = pairs[i].substring(0, eq);
+                    if (sb.indexOf(n + "=") < 0) {
+                        if (sb.length() > 0) sb.append("; ");
+                        sb.append(pairs[i]);
                     }
                 }
             }
+            if (sb.length() == 0) {
+                r.message = "服务端未返回登录凭证（Cookie），请改用扫码或网页登录";
+                return r;
+            }
             r.cookieString = sb.toString();
-            // 顺便保存 access_token（高清试看等 App 接口需要）
+            r.ok = true;
+            // 顺便保存 access_key / refresh_token（官版 token_info 字段名为 access_key）
             try {
-                JSONObject ti = d == null ? null : d.optJSONObject("token_info");
+                JSONObject ti = d.optJSONObject("token_info");
                 if (ti != null) {
-                    String at = ti.optString("access_token", "");
+                    String at = ti.optString("access_key", "");
+                    if (at.length() == 0) at = ti.optString("access_token", "");
                     String rt = ti.optString("refresh_token", "");
                     if (at.length() > 0) {
                         SharedPreferencesUtil.putString("access_key", at);
@@ -599,10 +679,81 @@ public class LoginApi {
             } catch (Throwable ignored) {
             }
         } catch (Throwable e) {
+            r.ok = false;
             r.code = -1;
             r.message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         }
         return r;
+    }
+
+    /** GET /x/passport-login/web/key（带公共参数与槽位 1 sign），返回公钥 key（缓存 5 分钟） */
+    private static String fetchWebKey() {
+        long now = System.currentTimeMillis();
+        if (sCachedWebKey.length() > 0 && now - sCachedWebKeyAt < 5 * 60 * 1000L) {
+            return sCachedWebKey;
+        }
+        try {
+            JSONObject wk = getSigned(URL_WEB_KEY, smsBaseParams(now / 1000));
+            Integer httpObj = sLastHttpStatus.get();
+            if (httpObj != null && httpObj.intValue() == 412) {
+                return "";
+            }
+            if (wk.optInt("code", -1) == 0) {
+                JSONObject d = wk.optJSONObject("data");
+                if (d != null) {
+                    String key = d.optString("key", "");
+                    if (key.length() > 0) {
+                        sCachedWebKey = key;
+                        sCachedWebKeyAt = now;
+                        return key;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    /** 官版 dt/device_meta 的设备元数据 JSON：只填真实/持久化自洽字段，不编造 WiFi 或应用列表 */
+    private static String buildDeviceMetaJson() throws JSONException {
+        String b = buvid();
+        JSONObject o = new JSONObject();
+        o.put("buvid_local", b);
+        o.put("buvid", b);
+        o.put("udid", deviceUdid());
+        o.put("user_agent", SMS_UA);
+        o.put("ts", System.currentTimeMillis());
+        o.put("root", 0);
+        o.put("countryIso", "CN");
+        o.put("languages", new JSONArray().put("zh_CN"));
+        return o.toString();
+    }
+
+    /** 稳定 16 位 hex udid（持久化，不随请求变化） */
+    private static String deviceUdid() {
+        try {
+            String saved = SharedPreferencesUtil.getString("sms_device_udid", "");
+            if (saved != null && saved.length() == 16) return saved;
+            String u = md5Hex("udid:" + deviceId() + ":" + buvid()).substring(0, 16);
+            SharedPreferencesUtil.putString("sms_device_udid", u);
+            return u;
+        } catch (Throwable e) {
+            return md5Hex(String.valueOf(System.currentTimeMillis())).substring(0, 16);
+        }
+    }
+
+    /** AES-128/CBC/PKCS5Padding（key 与 iv 同为 k16 的 UTF-8 字节）→ 密文大写 HEX */
+    private static String aesCbcHex(String k16, String plainUtf8) {
+        try {
+            byte[] k = k16.getBytes("UTF-8");
+            Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(k, "AES"), new IvParameterSpec(k));
+            byte[] enc = c.doFinal(plainUtf8.getBytes("UTF-8"));
+            return toHex(enc).toUpperCase(Locale.US);
+        } catch (Throwable e) {
+            android.util.Log.w("BiliSms", "aesCbcHex 失败: " + e.getMessage());
+            return "";
+        }
     }
 
     // 设备标识
@@ -793,27 +944,15 @@ public class LoginApi {
         }
     }
 
-    /** SMS profile 请求头（与 Bills SMS 对齐：app-key=android64、mobi_app=android 的 BiliDroid UA，无浏览器 Referer） */
+    /** SMS profile 请求头（与官版 8.91.1 AuthInterceptor 对齐：原版 UA、Buvid 与 body 一致） */
     private static List<String> smsHeaders() {
-        String ver = deviceVersion();
-        if (ver.length() == 0) {
-            ver = "13";
-        }
-        String ua = "Mozilla/5.0 BiliDroid/8.62.0 (bbcallen@gmail.com) os/android model/"
-                + deviceName() + " mobi_app/" + SMS_MOBI_APP + " build/" + SMS_BUILD
-                + " channel/" + SMS_CHANNEL + " innerVer/" + SMS_BUILD
-                + " osVer/" + ver + " network/2";
         List<String> h = new ArrayList<String>();
         h.add("User-Agent");
-        h.add(ua);
-        h.add("buvid");
+        h.add(SMS_UA);
+        h.add("Buvid");
         h.add(buvid());
-        h.add("env");
-        h.add("prod");
-        h.add("app-key");
-        h.add(SMS_APP_KEY_NAME);
-        h.add("x-bili-trace-id");
-        h.add(newTraceId());
+        h.add("Content-Type");
+        h.add("application/x-www-form-urlencoded");
         return h;
     }
 
@@ -839,10 +978,40 @@ public class LoginApi {
         }
     }
 
-    /** 表单 POST（app 端接口），并把响应 Set-Cookie 合并进本地 Cookie */
+    /** 按槽位 1 签名的 GET 请求（公共参数 + sign 放入 query，与官版 GET 一致） */
+    private static JSONObject getSigned(String baseUrl, LinkedHashMap<String, String> params) throws Exception {
+        LinkedHashMap<String, String> signed = appSign(params, SMS_APP_KEY, SMS_APP_SEC);
+        TreeMap<String, String> sorted = new TreeMap<String, String>(signed);
+        StringBuilder query = new StringBuilder();
+        for (Map.Entry<String, String> e : sorted.entrySet()) {
+            if (query.length() > 0) query.append('&');
+            query.append(urlEncode(e.getKey())).append('=').append(urlEncode(e.getValue()));
+        }
+        String url = baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + query.toString();
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            NetWorkUtil.applySSLCompat(conn, url);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            List<String> h = smsHeaders();
+            for (int i = 0; i + 1 < h.size(); i += 2) {
+                if (!"Content-Type".equals(h.get(i))) {
+                    conn.setRequestProperty(h.get(i), h.get(i + 1));
+                }
+            }
+            String text = readBody(conn);
+            return parseJsonObject(text);
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /** 表单 POST（App 端接口）；只记录本次 Set-Cookie 供登录成功拼装，不提前污染全局 Cookie */
     private static JSONObject postForm(String url, LinkedHashMap<String, String> params,
                                        List<String> headers, boolean attachCookie)
             throws Exception {
+        sLastSetCookiePairs.set(null);
         StringBuilder body = new StringBuilder();
         for (Map.Entry<String, String> e : params.entrySet()) {
             if (body.length() > 0) {
@@ -874,52 +1043,32 @@ public class LoginApi {
             os.write(body.toString().getBytes("UTF-8"));
             os.flush();
             os.close();
-            InputStream is;
-            try {
-                is = conn.getInputStream();
-            } catch (Throwable e) {
-                is = conn.getErrorStream();
-            }
-            StringBuilder sb = new StringBuilder();
-            if (is != null) {
-                try {
-                    byte[] buf = new byte[1024];
-                    int n;
-                    while ((n = is.read(buf)) > 0) {
-                        sb.append(new String(buf, 0, n, "UTF-8"));
-                    }
-                } finally {
-                    is.close();
-                }
-            }
-            storeSetCookies(conn);
-            String text = sb.toString();
-            return new JSONObject(text.length() == 0 ? "{}" : text);
+            String text = readBody(conn);
+            collectSetCookies(conn);
+            return parseJsonObject(text);
         } finally {
             conn.disconnect();
         }
     }
 
-    private static JSONObject get(String url, List<String> headers, boolean attachCookie) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+    private static String readBody(HttpURLConnection conn) throws Exception {
+        int status = conn.getResponseCode();
+        sLastHttpStatus.set(status);
+        InputStream is;
         try {
-            NetWorkUtil.applySSLCompat(conn, url);
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(15000);
-            if (headers != null) {
-                for (int i = 0; i + 1 < headers.size(); i += 2) {
-                    conn.setRequestProperty(headers.get(i), headers.get(i + 1));
-                }
+            is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+        } catch (Throwable e) {
+            is = null;
+        }
+        if (is == null) {
+            try {
+                is = status >= 400 ? conn.getInputStream() : conn.getErrorStream();
+            } catch (Throwable e2) {
+                is = null;
             }
-            if (attachCookie) {
-                String ck = NetWorkUtil.getCookieString();
-                if (ck != null && ck.length() > 0) {
-                    conn.setRequestProperty("Cookie", ck);
-                }
-            }
-            InputStream is = conn.getInputStream();
-            StringBuilder sb = new StringBuilder();
+        }
+        StringBuilder sb = new StringBuilder();
+        if (is != null) {
             try {
                 byte[] buf = new byte[1024];
                 int n;
@@ -927,42 +1076,50 @@ public class LoginApi {
                     sb.append(new String(buf, 0, n, "UTF-8"));
                 }
             } finally {
-                is.close();
+                try { is.close(); } catch (Throwable ignored) {}
             }
-            return new JSONObject(sb.toString());
-        } finally {
-            conn.disconnect();
+        }
+        return sb.toString();
+    }
+
+    private static JSONObject parseJsonObject(String text) {
+        try {
+            String t = text == null ? "" : text.trim();
+            if (t.startsWith("{")) return new JSONObject(t);
+        } catch (Throwable ignored) {
+        }
+        try {
+            JSONObject o = new JSONObject();
+            Integer st = sLastHttpStatus.get();
+            int code = st != null && st == 412 ? 412 : -1;
+            o.put("code", code);
+            o.put("message", "非 JSON 响应或 HTTP 错误（HTTP " + (st != null ? st : -1) + "）");
+            return o;
+        } catch (Throwable ignored) {
+            return new JSONObject();
         }
     }
 
-    /** 收集 Set-Cookie 并合并落库（登录凭证可能直接来自 Set-Cookie） */
-    private static void storeSetCookies(HttpURLConnection conn) {
+    /** 收集本次响应 Set-Cookie 键值对（仅写入当前线程变量，全局落库由 LoginHelper 成功后再做） */
+    private static void collectSetCookies(HttpURLConnection conn) {
         try {
             StringBuilder sb = new StringBuilder();
-            for (Map.Entry<String, List<String>> e : conn.getHeaderFields().entrySet()) {
+            Map<String, List<String>> fields = conn.getHeaderFields();
+            if (fields == null) return;
+            for (Map.Entry<String, List<String>> e : fields.entrySet()) {
                 String k = e.getKey();
                 if (k != null && "Set-Cookie".equalsIgnoreCase(k)) {
                     for (String val : e.getValue()) {
-                        if (val == null) {
-                            continue;
-                        }
+                        if (val == null) continue;
                         String part = val.split(";")[0].trim();
                         if (part.indexOf('=') > 0) {
-                            if (sb.length() > 0) {
-                                sb.append("; ");
-                            }
+                            if (sb.length() > 0) sb.append("; ");
                             sb.append(part);
                         }
                     }
                 }
             }
-            String sc = sb.toString();
-            if (sc.length() > 0) {
-                NetWorkUtil.setCookieString(sc);
-                SharedPreferencesUtil.putString(SharedPreferencesUtil.cookies, NetWorkUtil.getCookieString());
-                NetWorkUtil.refreshHeaders();
-                NetWorkUtil.syncLoginState();
-            }
+            sLastSetCookiePairs.set(sb.toString());
         } catch (Throwable ignored) {
         }
     }
