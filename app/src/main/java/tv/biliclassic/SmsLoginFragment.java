@@ -102,8 +102,7 @@ public class SmsLoginFragment extends Fragment {
         mUi = new Handler(Looper.getMainLooper());
         Bundle b = getArguments();
         if (b != null) {
-            mVerifyUrl = b.getString(ARG_VERIFY_URL, "");
-            mVerifyBuvid = b.getString(ARG_BUVID, "");
+            fromSetup = b.getBoolean("from_setup", false);
         }
     }
 

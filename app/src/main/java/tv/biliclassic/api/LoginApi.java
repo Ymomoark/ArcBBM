@@ -872,7 +872,7 @@ public class LoginApi {
             if (sb.length() > 0) {
                 sb.append('&');
             }
-            sb.append(urlEncode(e.getKey()))
+            sb.append(urlEncode(e.getKey()));
             sb.append('=');
             sb.append(urlEncode(e.getValue()));
         }
