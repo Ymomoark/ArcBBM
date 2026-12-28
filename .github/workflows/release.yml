@@ -158,24 +158,34 @@ jobs:
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
-          TARGET_SHA="$(git rev-parse HEAD)"
-          PAYLOAD="$(jq -n --arg tag "$RELEASE_TAG" --arg sha "$TARGET_SHA" --rawfile body dist/notes.md '{tag_name:$tag, target_commitish:$sha, name:("ArcBBM " + $tag), body:$body, draft:false, prerelease:false, make_latest:"true"}')"
           RID="$(gh api "repos/${REPO}/releases?per_page=100" --jq ".[] | select(.tag_name == \"${RELEASE_TAG}\") | .id" | head -n 1 || true)"
+          DRAFT_PAYLOAD="$(jq -n --arg name "ArcBBM $RELEASE_TAG" --rawfile body dist/notes.md '{name:$name, body:$body, draft:true, prerelease:false}')"
           if [ -z "$RID" ]; then
-            echo "Creating release $RELEASE_TAG at $TARGET_SHA"
-            if ! RESP="$(printf '%s' "$PAYLOAD" | gh api -X POST "repos/${REPO}/releases" --input - 2>&1)"; then
+            echo "Creating draft release $RELEASE_TAG"
+            if ! RESP="$(printf '%s' "$DRAFT_PAYLOAD" | gh api -X POST "repos/${REPO}/releases" --input - 2>&1)"; then
               printf '%s\n' "$RESP" | head -c 3000 | sed 's/^/::error::/g'
               exit 1
             fi
+            RID="$(printf '%s' "$RESP" | jq -r '.id')"
           else
-            echo "Updating existing release id=$RID for $RELEASE_TAG"
-            if ! RESP="$(printf '%s' "$PAYLOAD" | gh api -X PATCH "repos/${REPO}/releases/$RID" --input - 2>&1)"; then
+            echo "Updating existing draft release id=$RID"
+            if ! RESP="$(printf '%s' "$DRAFT_PAYLOAD" | gh api -X PATCH "repos/${REPO}/releases/$RID" --input - 2>&1)"; then
               printf '%s\n' "$RESP" | head -c 3000 | sed 's/^/::error::/g'
               exit 1
             fi
           fi
+
+          echo "Uploading APK to draft release"
           if ! gh release upload "$RELEASE_TAG" "dist/$APK_NAME" --clobber 2>/tmp/upload.err; then
             cat /tmp/upload.err | head -c 3000 | sed 's/^/::error::/g'
             exit 1
           fi
-          gh release view "$RELEASE_TAG" --json tagName,name,url --jq '.url'
+
+          echo "Publishing draft release id=$RID"
+          PUB_PAYLOAD="$(jq -n '{draft:false, prerelease:false}')"
+          if ! RESP="$(printf '%s' "$PUB_PAYLOAD" | gh api -X PATCH "repos/${REPO}/releases/$RID" --input - 2>&1)"; then
+            echo "::warning::Auto-publish blocked; draft release with APK is ready for one-click publish in web UI"
+            printf '%s\n' "$RESP" | head -c 2000 | sed 's/^/::warning::/g'
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json isDraft,tagName,name,url --jq '.url + " draft=" + (.isDraft|tostring)'
