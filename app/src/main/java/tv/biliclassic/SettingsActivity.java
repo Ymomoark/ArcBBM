@@ -771,6 +771,24 @@ public class SettingsActivity extends BaseActivity {
             });
         }
 
+        // 播放诊断开关（默认关）：控制取流线路 Toast 与终态错误码显示
+        LinearLayout playDiagItem = (LinearLayout) findViewById(R.id.play_diag_item);
+        final TextView playDiagText = (TextView) findViewById(R.id.play_diag_text);
+        if (playDiagItem != null) {
+            if (playDiagText != null) {
+                playDiagText.setText(tv.biliclassic.api.HdTrialApi.diagEnabled() ? "开" : "关");
+            }
+            playDiagItem.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean on = !tv.biliclassic.api.HdTrialApi.diagEnabled();
+                    SharedPreferencesUtil.putBoolean(
+                            tv.biliclassic.api.HdTrialApi.KEY_DIAG, on);
+                    if (playDiagText != null) playDiagText.setText(on ? "开" : "关");
+                }
+            });
+        }
+
         // 视频渲染方式选择 - 仅 API 14+ 可用
         LinearLayout rendererTypeItem = (LinearLayout) findViewById(R.id.renderer_type_item);
         final TextView rendererTypeText = (TextView) findViewById(R.id.renderer_type_text);

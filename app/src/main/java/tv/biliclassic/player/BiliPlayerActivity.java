@@ -4126,7 +4126,11 @@ mDashTsSeekThread = null;
         if (decoderType == DECODER_IJK_SOFT || !mAllowDecoderFallback) {
             if (!mErrorToastShown) {
                 mErrorToastShown = true;
-                Toast.makeText(this, this.getString(R.string.playback_failed_retry), Toast.LENGTH_LONG).show();
+                // 播放诊断开关开启时附带错误码与最近取流摘要（仅界面显示，不写日志不上报）
+                String diagSuffix = tv.biliclassic.api.HdTrialApi.playerSuffix(what, extra);
+                Toast.makeText(this,
+                        this.getString(R.string.playback_failed_retry) + diagSuffix,
+                        Toast.LENGTH_LONG).show();
             }
             // 加载失败：显示「正在加载视频……【失败】」并停下小电视
             showLoadingFailed();
@@ -4265,6 +4269,11 @@ mDashTsSeekThread = null;
                 break;
             case IMediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START:
                 if (mp == mediaPlayer) refreshSubtitleSchedule();
+                // 播放诊断开关开启时，首帧后提示本次取流线路摘要
+                String hdHint = tv.biliclassic.api.HdTrialApi.consumePlayHint(mCid);
+                if (hdHint != null) {
+                    Toast.makeText(this, "HD " + hdHint, Toast.LENGTH_LONG).show();
+                }
                 mInitialSeekVideoRendered = true;
                 if (!mInitialSeekHold || mInitialSeekAccurateDone) {
                     if (mInitialSeekHold) finishInitialSeekHold();
