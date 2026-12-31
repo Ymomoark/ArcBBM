@@ -1,0 +1,28 @@
+name: tmp-apply-update
+on:
+  push:
+    paths:
+      - '.github/workflows/tmp-apply-update.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: android
+          fetch-depth: 0
+      - name: Apply update module patch
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          curl -fsSL --retry 3 https://aka.doubaocdn.com/s/UgulKWWurr -o /tmp/update-module-fix.patch
+          git apply --check /tmp/update-module-fix.patch
+          git apply /tmp/update-module-fix.patch
+          git add app/src/main/java/tv/biliclassic/ProfileFragment.java app/src/main/java/tv/biliclassic/SettingsActivity.java app/src/main/java/tv/biliclassic/metro/MetroSetupActivity.java app/src/main/java/tv/biliclassic/util/MirrorFetcher.java app/src/main/java/tv/biliclassic/util/UpdateCheckService.java app/src/main/java/tv/biliclassic/util/UpdateUtil.java docs/api/version.json
+          git commit -m "fix(update): bypass stale CDN cache on manual check and add changelog fallbacks"
+          git rm .github/workflows/tmp-apply-update.yml
+          git commit -m "chore: remove temporary apply workflow"
+          git push origin HEAD:android
