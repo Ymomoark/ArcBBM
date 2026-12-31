@@ -96,15 +96,18 @@ public final class MirrorFetcher {
 
     /**
      * ArcBBM 自己的更新源：version.json 放在仓库 docs/api/ 下，
-     * 经 GitHub CDN 镜像分发（jsDelivr / Statically），raw 作兜底。
+     * 优先走 GitHub raw（5 分钟缓存），jsDelivr / Statically 作兜底。
      * 更新检查只走这里，不再查上游作者的服务器；
      * 其余路径（回声洞等）仍走内置镜像表。
      */
     private static String[] updateHosts() {
+        // raw 只有 5 分钟 CDN 缓存，发版后最快生效，放第一源；
+        // jsDelivr 对 @android 浮动分支会缓存 branch→commit 解析（节点间新旧不一），
+        // 降级为 raw 不可达时的兜底，最后 Statically。
         return new String[]{
+                "https://raw.githubusercontent.com/Ymomoark/ArcBBM/android/docs",
                 "https://cdn.jsdelivr.net/gh/Ymomoark/ArcBBM@android/docs",
-                "https://cdn.statically.io/gh/Ymomoark/ArcBBM/android/docs",
-                "https://raw.githubusercontent.com/Ymomoark/ArcBBM/android/docs"
+                "https://cdn.statically.io/gh/Ymomoark/ArcBBM/android/docs"
         };
     }
 
@@ -223,10 +226,8 @@ public final class MirrorFetcher {
             String host = (String) ordered.get(i);
             String url = mirrorUrl(host, path);
             if (needRich) {
-                // jsDelivr 按浮动分支名缓存文件最长 12h（s-maxage=43200），
-                // 发版后旧节点会继续回 200 旧 JSON 或按旧 ETag 回 304。
-                // 给版本配置请求附加时间桶参数穿透 CDN 旧缓存：
-                // 强制检查用毫秒时间戳立即回源，普通检查用 5 分钟时间桶。
+                // 给版本配置请求附加时间桶参数规避 CDN/代理旧缓存：
+                // 强制检查用毫秒时间戳，普通检查用 5 分钟时间桶。
                 url = withCacheBust(url, force);
             }
             try {
