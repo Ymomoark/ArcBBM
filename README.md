@@ -30,15 +30,9 @@
 
 使用本应用即表示您已阅读并同意本免责声明。
 
-## 当前版本
 
-### ArcBBM 0.5.4
 
-第一版正式维护版：    
-修好横竖屏闪烁和短信登录、理顺弹幕与面板、加上视频 CDN 节点选择、把更新检查切到 ArcBBM 自己的渠道，并停止自动打扰上游公告与上报设备统计。    
-完整更新说明见 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)。
-
-### 分支点
+## 分支点
 上游基线：BiliClassic 0.5.3 开发树（`35d4b73` fork 起点）。
 
 
@@ -85,7 +79,7 @@ ArcBBM 对指向 `biliclassic.cn` 等上游服务器的接口做了区分处理�
   ```bash
   JAVA_HOME=/path/to/jdk8 ANDROID_HOME=/path/to/sdk bash ./gradlew --no-daemon :app:assembleDebug
   ```
-- 仓库内置固定 debug 签名（`app/debug.keystore.b64`），因此本地编译和 CI 产出的 debug APK 签名一致，可直接覆盖安装。
+- 仓库内置debug 签名（`app/debug.keystore.b64`），可用于本地调试，本地编译和 本仓 CI 产出的 debug APK 签名一致，可直接覆盖安装。
 
 
 ## 兼容性说明
