@@ -596,7 +596,7 @@ public class ProfileFragment extends Fragment {
     private void checkForUpdate() {
         Toast.makeText(getActivity(), getActivity().getString(R.string.checking_update), Toast.LENGTH_SHORT).show();
 
-        UpdateUtil.checkUpdate(getActivity(), currentVersionCode, currentVersionName,
+        UpdateUtil.checkUpdate(getActivity(), currentVersionCode, currentVersionName, true,
                 new UpdateUtil.UpdateCallback() {
                     @Override
                     public void onCheckStart() {

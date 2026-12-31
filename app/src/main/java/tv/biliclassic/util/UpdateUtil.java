@@ -42,17 +42,25 @@ public class UpdateUtil {
                                    final int currentVersionCode,
                                    final String currentVersionName,
                                    final UpdateCallback callback) {
+        // 原入口默认按手动检查处理：强制联网，不吃 6h 本地 TTL 缓存
+        checkUpdate(context, currentVersionCode, currentVersionName, true, callback);
+    }
+
+    public static void checkUpdate(final Context context,
+                                   final int currentVersionCode,
+                                   final String currentVersionName,
+                                   final boolean force,
+                                   final UpdateCallback callback) {
         if (callback != null) {
             callback.onCheckStart();
         }
 
         new Thread(new Runnable() {
             public void run() {
-                // 多源镜像抓取：biliclassic.cn → 7891vip.top → 下发镜像，
-                // ETag 条件请求 + 7 天缓存。手检/定时检查共用此路径；
-                // UpdateCheckService 每 24h 醒来时若缓存仍新鲜则零流量返回。
+                // 只查 ArcBBM 自己的 GitHub CDN 源；手动检查 force=true 跳过本地 TTL，
+                // 后台定时检查（UpdateCheckService）传 force=false 保留缓存期零流量。
                 String versionJson = tv.biliclassic.util.MirrorFetcher.fetchJson(
-                        context.getApplicationContext(), "api/version.json", 0, false);
+                        context.getApplicationContext(), "api/version.json", 0, force);
                 boolean success = versionJson != null && versionJson.length() > 0;
                 if (success) {
                     sCachedVersionJson = versionJson;
@@ -103,28 +111,58 @@ public class UpdateUtil {
         return sCachedVersionJson;
     }
 
-    /** 从缓存里取 0.4 分支的更新日志，取不到返回 null */
+    /** 从进程内缓存里取更新日志，取不到返回 null */
     public static JSONArray getCachedChangelog() {
         String json = getCachedVersionJson();
         if (json == null || json.length() == 0) {
             return null;
         }
         try {
-            JSONObject root = new JSONObject(json);
+            return extractChangelog(new JSONObject(json));
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /**
+     * 从 version.json 中提取可展示的更新日志，逐级回退保证首启不白屏报错：
+     * 当前分支 changelog → 顶层兜底 changelog → version_code 最大的分支 changelog → 任意非空分支。
+     */
+    public static JSONArray extractChangelog(JSONObject root) {
+        if (root == null) return null;
+        try {
             JSONObject versions = root.optJSONObject("versions");
             if (versions == null) {
-                // Flat legacy format (backup source): fall back to top-level changelog
                 JSONArray flat = root.optJSONArray("changelog");
                 return flat != null && flat.length() > 0 ? flat : null;
             }
             JSONObject branch = versions.optJSONObject(getCurrentMajor());
             JSONArray arr = branch != null ? branch.optJSONArray("changelog") : null;
-            if (arr == null || arr.length() == 0) {
-                // 当前大版本服务端可能还没有独立分支（如 app 0.5、服务端只到 0.4），回退顶层 changelog
-                arr = root.optJSONArray("changelog");
-            }
             if (arr != null && arr.length() > 0) {
                 return arr;
+            }
+            arr = root.optJSONArray("changelog");
+            if (arr != null && arr.length() > 0) {
+                return arr;
+            }
+            // 拉到的配置还没有当前分支（如旧缓存/跨分支升级）：优先展示最新分支的更新日志
+            JSONObject bestBranch = null;
+            int bestCode = -1;
+            Iterator it = versions.keys();
+            while (it.hasNext()) {
+                Object key = it.next();
+                JSONObject b = versions.optJSONObject(String.valueOf(key));
+                if (b == null) continue;
+                JSONArray bArr = b.optJSONArray("changelog");
+                if (bArr == null || bArr.length() == 0) continue;
+                int code = b.optInt("version_code", 0);
+                if (code >= bestCode) {
+                    bestCode = code;
+                    bestBranch = b;
+                }
+            }
+            if (bestBranch != null) {
+                return bestBranch.optJSONArray("changelog");
             }
         } catch (Throwable e) {
         }

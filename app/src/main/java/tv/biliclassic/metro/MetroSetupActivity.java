@@ -1736,33 +1736,34 @@ public class MetroSetupActivity extends BaseActivity {
             if (cached != null) {
                 return cached;
             }
-            // 多源镜像抓取（带 7 天磁盘缓存）：主源挂了自动切镜像
+            // 先用本地 TTL 缓存（无网络开销）；若缓存里提不出日志（如命中发版前的旧 JSON），
+            // 再强制联网穿透本地与 CDN 缓存重拉一次。
             String jsonStr = tv.biliclassic.util.MirrorFetcher.fetchJson(
                     this, "api/version.json", 0, false);
-            if (jsonStr != null && jsonStr.length() > 0) {
-                JSONObject json = new JSONObject(jsonStr);
-                JSONObject versions = json.optJSONObject("versions");
-                if (versions != null) {
-                    JSONObject branch = versions.optJSONObject(UpdateUtil.getCurrentMajor());
-                    JSONArray changelog = branch != null ? branch.optJSONArray("changelog") : null;
-                    if (changelog == null || changelog.length() == 0) {
-                        // 当前大版本服务端可能还没有独立分支，回退顶层 changelog
-                        changelog = json.optJSONArray("changelog");
-                    }
-                    if (changelog != null && changelog.length() > 0) {
-                        return changelog;
-                    }
-                } else {
-                    // Flat legacy format: fall back to top-level changelog
-                    JSONArray flat = json.optJSONArray("changelog");
-                    if (flat != null && flat.length() > 0) {
-                        return flat;
-                    }
-                }
+            JSONArray changelog = extractChangelogQuietly(jsonStr);
+            if (changelog != null) {
+                return changelog;
+            }
+            UpdateUtil.cacheVersionJson(jsonStr);
+            jsonStr = tv.biliclassic.util.MirrorFetcher.fetchJson(
+                    this, "api/version.json", 0, true);
+            changelog = extractChangelogQuietly(jsonStr);
+            if (changelog != null) {
+                UpdateUtil.cacheVersionJson(jsonStr);
+                return changelog;
             }
         } catch (Throwable t) {
         }
         return null;
+    }
+
+    private static JSONArray extractChangelogQuietly(String jsonStr) {
+        if (jsonStr == null || jsonStr.length() == 0) return null;
+        try {
+            return UpdateUtil.extractChangelog(new JSONObject(jsonStr));
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static boolean contains(int[] arr, int val) {

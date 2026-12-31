@@ -222,6 +222,13 @@ public final class MirrorFetcher {
         for (int i = 0; i < ordered.size(); i++) {
             String host = (String) ordered.get(i);
             String url = mirrorUrl(host, path);
+            if (needRich) {
+                // jsDelivr 按浮动分支名缓存文件最长 12h（s-maxage=43200），
+                // 发版后旧节点会继续回 200 旧 JSON 或按旧 ETag 回 304。
+                // 给版本配置请求附加时间桶参数穿透 CDN 旧缓存：
+                // 强制检查用毫秒时间戳立即回源，普通检查用 5 分钟时间桶。
+                url = withCacheBust(url, force);
+            }
             try {
                 ArrayList headers = new ArrayList();
                 headers.add("X-Skip-Cookie");
@@ -282,6 +289,12 @@ public final class MirrorFetcher {
             return flatFallback;
         }
         return cached;
+    }
+
+    private static String withCacheBust(String url, boolean force) {
+        long stamp = force ? System.currentTimeMillis() : (System.currentTimeMillis() / 300000L);
+        String sep = url.indexOf('?') >= 0 ? "&" : "?";
+        return url + sep + "v=" + stamp;
     }
 
     /**

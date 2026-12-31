@@ -3169,7 +3169,7 @@ public class SettingsActivity extends BaseActivity {
         checkUpdateText.setText(getString(R.string.checking));
         checkUpdateItem.setEnabled(false);
 
-        UpdateUtil.checkUpdate(this, currentVersionCode, currentVersionName,
+        UpdateUtil.checkUpdate(this, currentVersionCode, currentVersionName, true,
                 new UpdateUtil.UpdateCallback() {
                     @Override
                     public void onCheckStart() {

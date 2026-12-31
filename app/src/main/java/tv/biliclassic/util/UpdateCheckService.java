@@ -129,7 +129,7 @@ public class UpdateCheckService extends Service {
                     int curCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                     String curName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
 
-                    UpdateUtil.checkUpdate(UpdateCheckService.this, curCode, curName,
+                    UpdateUtil.checkUpdate(UpdateCheckService.this, curCode, curName, false,
                             new UpdateUtil.UpdateCallback() {
                                 public void onCheckStart() {}
 
