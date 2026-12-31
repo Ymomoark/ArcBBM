@@ -337,7 +337,7 @@
     <string name="device_adapt_notice">设备适配提示</string>
     <string name="device_not_supported">设备不支持</string>
     <string name="device_rating">设备评价</string>
-    <string name="download_full_version_hint">请访问 www.biliclassic.cn 下载完整版</string>
+    <string name="download_full_version_hint">请访问 github.com/Ymomoark/ArcBBM/releases 下载 ArcBBM</string>
     <string name="duplicate_like">重复点赞</string>
     <string name="echo_cave_empty">回声洞暂无内容</string>
     <string translatable="false" name="emoji">表情</string>
@@ -371,7 +371,7 @@
     <string name="lang_traditional_chinese">繁体中文</string>
     <string name="last_abnormal_exit">上次程序异常退出</string>
     <string name="last_crash_prompt">程序上次运行时发生了异常，是否查看详细信息？</string>
-    <string name="legacy_version_suggestion">检测到您的设备并非清朝老设备，但您正在运行 Legacy（超低配）版本。\n\n建议下载使用完整版 BiliClassic，以获得更好的体验和更多功能。</string>
+    <string name="legacy_version_suggestion">检测到您的设备并非清朝老设备，但您正在运行 Legacy（超低配）版本。\n\n建议下载使用完整版 ArcBBM，以获得更好的体验和更多功能。</string>
     <string name="like_failed">点赞失败</string>
     <string name="link_copied">链接已复制</string>
     <string name="load_bangumi_failed">获取番剧信息失败</string>
@@ -481,7 +481,7 @@
     <string name="video_title">视频标题</string>
     <string name="video_total_part_single">共1段视频</string>
     <string name="video_url_invalid">视频地址无效</string>
-    <string name="welcome_back">欢迎回到 BiliClassic</string>
+    <string name="welcome_back">欢迎回到 ArcBBM</string>
     <string name="will_keep_improving">会继续优化！</string>
     <string name="about_player">关于播放器</string>
     <string name="all_replies">全部回复</string>
@@ -648,7 +648,7 @@
     <string name="search_input_hint">输入关键词或AV/BV号</string>
     <string name="select_part">选择分P</string>
     <string name="setup_first_meeting">初次见面</string>
-    <string name="setup_welcome_message">欢迎使用BiliClassic</string>
+    <string name="setup_welcome_message">欢迎使用 ArcBBM</string>
     <string name="share_log">分享日志</string>
     <string translatable="false" name="size_zero_kb">0 KB</string>
     <string translatable="false" name="size_zero_mb">0 MB</string>

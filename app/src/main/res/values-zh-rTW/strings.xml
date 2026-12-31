@@ -283,7 +283,7 @@
     <string name="device_adapt_notice">裝置相容提示</string>
     <string name="device_not_supported">裝置不支援</string>
     <string name="device_rating">裝置評價</string>
-    <string name="download_full_version_hint">請訪問 www.biliclassic.cn 下載完整版</string>
+    <string name="download_full_version_hint">請訪問 github.com/Ymomoark/ArcBBM/releases 下載 ArcBBM</string>
     <string name="duplicate_like">重複按讚</string>
     <string name="echo_cave_empty">回聲洞暫無內容</string>
     <string name="favorite_failed">無法收藏該影片</string>
@@ -315,7 +315,7 @@
     <string name="lang_traditional_chinese">繁體中文</string>
     <string name="last_abnormal_exit">上次應用程式異常退出</string>
     <string name="last_crash_prompt">應用程式上次執行時發生了異常，是否查看詳細資訊？</string>
-    <string name="legacy_version_suggestion">檢測到您的裝置並非清朝老裝置，但您正在執行 Legacy（超低配）版本。\n\n建議下載使用完整版 BiliClassic，以獲得更好的體驗和更多功能。</string>
+    <string name="legacy_version_suggestion">檢測到您的裝置並非清朝老裝置，但您正在執行 Legacy（超低配）版本。\n\n建議下載使用完整版 ArcBBM，以獲得更好的體驗和更多功能。</string>
     <string name="like_failed">按讚失敗</string>
     <string name="link_copied">連結已複製</string>
     <string name="load_bangumi_failed">獲取番劇資訊失敗</string>
@@ -415,7 +415,7 @@
     <string name="video_title">影片標題</string>
     <string name="video_total_part_single">共1段影片</string>
     <string name="video_url_invalid">影片地址無效</string>
-    <string name="welcome_back">歡迎回到 BiliClassic</string>
+    <string name="welcome_back">歡迎回到 ArcBBM</string>
     <string name="will_keep_improving">會繼續優化！</string>
     <string name="about_player">關於播放器</string>
     <string name="all_replies">全部回復</string>
@@ -555,7 +555,7 @@
     <string name="search_input_hint">輸入關鍵詞或AV/BV號</string>
     <string name="select_part">選擇分P</string>
     <string name="setup_first_meeting">初次見面</string>
-    <string name="setup_welcome_message">歡迎使用BiliClassic</string>
+    <string name="setup_welcome_message">歡迎使用 ArcBBM</string>
     <string name="share_log">分享日誌</string>
     <string name="sort_by_time">按時間</string>
     <string name="subscribe">訂閱</string>

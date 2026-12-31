@@ -108,69 +108,117 @@ public class PlayerApi {
         playerData.qnValueList = values;
     }
 
-    /**
-     * 判断地址是否是 UPOS 镜像可以直接接收的标准路径。
-     *
-     * mCDN 地址通常是 /v1/resource/upgcxcode/...。它虽然也包含
-     * "/upgcxcode/"，但不能只替换主机名，否则固定节点会返回 403；
-     * 这种地址必须先从 backupUrl 选择标准的 /upgcxcode/... 地址。
-     */
-    private static boolean isSwitchableCdnUrl(String url) {
-        if (url == null || url.length() == 0) return false;
-        int schemeEnd = url.indexOf("://");
-        if (schemeEnd < 0) return false;
-        int pathStart = url.indexOf('/', schemeEnd + 3);
-        if (pathStart < 0) return false;
-        int queryStart = url.indexOf('?', pathStart);
-        String path = queryStart >= 0
-                ? url.substring(pathStart, queryStart) : url.substring(pathStart);
-        return path.startsWith("/upgcxcode/");
+    // mCDN 特化地址：IP 直连或 *.mcdn.bilivideo.(com|cn|net)，可能带特殊端口，路径为 /v\d/resource
+    private static final java.util.regex.Pattern MCDN_RESOURCE_RE =
+            java.util.regex.Pattern.compile(
+                    "^https?://(?:(?:\\d{1,3}\\.){3}\\d{1,3}|[^/]+\\.mcdn\\.bilivideo\\.(?:com|cn|net))(?::\\d{1,5})?/v\\d/resource",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    // 可直接换镜像主机的标准 UPOS 地址（对齐官方客户端选择器，排除 302 调度节点）
+    private static final java.util.regex.Pattern REWRITABLE_UPGCXCODE_RE =
+            java.util.regex.Pattern.compile(
+                    "^https?://(?:upos-\\w+-(?!302)\\w+|(?:upos|proxy)-tf-[^/]+)\\.(?:bilivideo|akamaized)\\.(?:com|net)/upgcxcode",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** 读取 query 参数（os / xy_usource 等简单值）。 */
+    private static String queryParam(String url, String key) {
+        try {
+            int q = url.indexOf('?');
+            if (q < 0) return null;
+            String query = url.substring(q + 1);
+            int hash = query.indexOf('#');
+            if (hash >= 0) query = query.substring(0, hash);
+            String[] parts = query.split("&");
+            for (int i = 0; i < parts.length; i++) {
+                int eq = parts[i].indexOf('=');
+                if (eq <= 0) continue;
+                String k = java.net.URLDecoder.decode(parts[i].substring(0, eq), "UTF-8");
+                if (!key.equals(k)) continue;
+                return java.net.URLDecoder.decode(parts[i].substring(eq + 1), "UTF-8");
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
-    /**
-     * 按设置把视频/音频地址换到指定 UPOS 镜像节点。
-     * 地址签名不绑定主机名，只换域名（并重置端口）签名仍有效；
-     * mcdn/pcdn 边缘节点带特殊端口，必须一并去掉。
-     * 自动模式（未设置）或特殊 mCDN 路径原样返回。
-     */
-    private static String applyCdnHost(String url) {
-        if (url == null || url.length() == 0) return url;
-        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
-        if (host == null || host.length() == 0) return url;
-        if (!isSwitchableCdnUrl(url)) return url;
+    /** 只替换 authority（主机/端口），path/query/fragment 原样保留，避免破坏签名。 */
+    private static String replaceHost(String url, String newHost, boolean forceHttps) {
         int schemeEnd = url.indexOf("://");
         if (schemeEnd < 0) return url;
-        int pathStart = url.indexOf('/', schemeEnd + 3);
-        if (pathStart < 0) return url;
-        // 注意：os 等参数在 uparams 签名范围内，只换域名、参数原样保留签名
-        return "https://" + host + url.substring(pathStart);
+        String scheme = forceHttps ? "https" : url.substring(0, schemeEnd);
+        int authStart = schemeEnd + 3;
+        int slash = url.indexOf('/', authStart);
+        int q = url.indexOf('?', authStart);
+        int h = url.indexOf('#', authStart);
+        int end = -1;
+        if (slash >= 0) end = slash;
+        if (q >= 0 && (end < 0 || q < end)) end = q;
+        if (h >= 0 && (end < 0 || h < end)) end = h;
+        String suffix = end >= 0 ? url.substring(end) : "";
+        return scheme + "://" + newHost + suffix;
     }
 
     /**
-     * 选 CDN 节点时，从 mCDN 主地址切到 backupUrl 中的标准 UPOS 地址。
-     * backupUrl 可能同时包含 mCDN、边缘节点和 UPOS 地址，只接受最后一种。
+     * 多候选 CDN 选择（对齐 Bills/bbspace PlaybackCdnSelector）：
+     * 自动模式不重写；手动镜像时优先标准 UPOS 且 os!=mcdn 的地址，
+     * 其次普通 /upgcxcode（含 os=mcdn 兜底）；mCDN /v1/resource 与 P2P 域名不跨厂商硬换。
      */
-    private static String chooseCdnSource(String url, JSONArray backup) {
-        String host = tv.biliclassic.SettingsActivity.getVideoCdnHost();
-        if (host == null || host.length() == 0 || isSwitchableCdnUrl(url)
-                || backup == null) {
-            return url;
+    private static String selectCdnUrl(String primary, java.util.List<String> backups) {
+        String target = tv.biliclassic.SettingsActivity.getVideoCdnHost();
+        if (target == null || target.length() == 0) return primary;
+
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<String>();
+        if (primary != null && primary.length() > 0) urls.add(primary);
+        if (backups != null) {
+            for (String b : backups) {
+                if (b != null && b.length() > 0) urls.add(b);
+            }
         }
-        for (int i = 0; i < backup.length(); i++) {
-            String candidate = backup.optString(i, "");
-            if (isSwitchableCdnUrl(candidate)) return candidate;
+        if (urls.isEmpty()) return primary;
+
+        String mcdnUpx = null;
+        for (String url : urls) {
+            if (REWRITABLE_UPGCXCODE_RE.matcher(url).find()) {
+                if ("mcdn".equalsIgnoreCase(queryParam(url, "os"))) {
+                    if (mcdnUpx == null) mcdnUpx = url;
+                } else {
+                    return replaceHost(url, target, false);
+                }
+                continue;
+            }
+            if (MCDN_RESOURCE_RE.matcher(url).find()) {
+                // /v1/resource 特化地址没有同签名标准备用时保留原边缘地址，硬换镜像会 403
+                continue;
+            }
+            String lower = url.toLowerCase(java.util.Locale.US);
+            if (lower.contains("/upgcxcode")) {
+                if (mcdnUpx == null) mcdnUpx = url;
+                continue;
+            }
+            if (lower.contains("szbdyd.com")) {
+                String xy = queryParam(url, "xy_usource");
+                String host = (xy != null && xy.length() > 0) ? xy : target;
+                return replaceHost(url, host, true);
+            }
         }
-        return url;
+        if (mcdnUpx != null) return replaceHost(mcdnUpx, target, false);
+        return primary;
     }
 
-    /** 给高清试看等外部取流用：按 CDN 设置换节点，mCDN 特化地址改挑标准备用地址。 */
+    /** 给外部取流（高清线路）用：按 CDN 设置在主/备地址中选择可安全重写的一条。 */
     public static String applyCdnTo(String url, java.util.List<String> backups) {
-        JSONArray arr = null;
-        if (backups != null && !backups.isEmpty()) {
-            arr = new JSONArray();
-            for (String b : backups) arr.put(b);
+        return selectCdnUrl(url, backups);
+    }
+
+    private static java.util.List<String> jsonStringList(JSONArray arr) {
+        java.util.List<String> list = new java.util.ArrayList<String>();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                String s = arr.optString(i, "");
+                if (s != null && s.length() > 0) list.add(s);
+            }
         }
-        return applyCdnHost(chooseCdnSource(url, arr));
+        return list;
     }
 
     private static String dashUrl(JSONObject item) {
@@ -181,13 +229,12 @@ public class PlayerApi {
         if (backup == null || backup.length() == 0) {
             backup = item.optJSONArray("backup_url");
         }
-        if (url.length() == 0 && backup != null && backup.length() > 0) {
-            url = backup.optString(0, "");
+        java.util.List<String> backupList = jsonStringList(backup);
+        if (url.length() == 0 && !backupList.isEmpty()) {
+            url = backupList.get(0);
         }
-        // 选了 CDN 节点时：baseUrl 若是 mcdn 的 /v1/resource 特化地址，
-        // 改从 backupUrl 里挑一条标准 upgcxcode 地址再换；都没有就原样用 baseUrl。
-        url = chooseCdnSource(url, backup);
-        return applyCdnHost(url);
+        // 手动 CDN 时按地址类型在主/备间选择可安全重写的一条；自动模式原样返回。
+        return selectCdnUrl(url, backupList);
     }
 
     private static String dashAudioUrl(JSONObject item) {
@@ -221,13 +268,12 @@ public class PlayerApi {
         if (url.length() == 0) url = item.optString("baseUrl", "");
         JSONArray backup = item.optJSONArray("backup_url");
         if (backup == null || backup.length() == 0) backup = item.optJSONArray("backupUrl");
-        if (url.length() == 0 && backup != null && backup.length() > 0) {
-            url = backup.optString(0, "");
+        java.util.List<String> backupList = jsonStringList(backup);
+        if (url.length() == 0 && !backupList.isEmpty()) {
+            url = backupList.get(0);
         }
-        // durl 也可能把 mCDN 的 /v1/resource 地址放在主地址中，
-        // 与 DASH 一样必须先挑标准 backup，再应用固定 CDN。
-        url = chooseCdnSource(url, backup);
-        return applyCdnHost(url);
+        // durl 与 DASH 共用同一套 CDN 分类选择。
+        return selectCdnUrl(url, backupList);
     }
 
     private static JSONObject selectDashVideoEntry(JSONArray video, int targetQn) throws JSONException {
